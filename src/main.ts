@@ -27,10 +27,13 @@ import {
   WorkspaceAutosaver,
   buildShareUrl,
   captureWorkspaceSongState,
+  clampLatencyOffsetMs,
   clampStudioBpm,
   decodeSongFromHash,
   encodeSongToHash,
+  loadLatencyOffsetMs,
   loadSongFromLocalStorage,
+  saveLatencyOffsetMs,
 } from './workspace/storage.ts';
 import { pastelZelosTheme } from './workspace/theme.ts';
 
@@ -107,6 +110,12 @@ function bootstrap(): void {
   const codeOutput = getRequiredElement<HTMLElement>('code-drawer-output');
   const copyCodeButton = getRequiredElement<HTMLButtonElement>('btn-copy-code');
   const closeCodeButton = getRequiredElement<HTMLButtonElement>('btn-close-code');
+  const syncButton = getRequiredElement<HTMLButtonElement>('btn-sync');
+  const syncPopover = getRequiredElement<HTMLDivElement>('sync-popover');
+  const syncSlider = getRequiredElement<HTMLInputElement>('sync-slider');
+  const syncReadout = getRequiredElement<HTMLSpanElement>('sync-readout');
+  const syncResetButton = getRequiredElement<HTMLButtonElement>('btn-sync-reset');
+  const syncCloseButton = getRequiredElement<HTMLButtonElement>('btn-sync-close');
   const toastEl = getRequiredElement<HTMLDivElement>('studio-toast');
   const audioStatus = getRequiredElement<HTMLSpanElement>('audio-status');
   const stepDots = Array.from(
@@ -177,6 +186,20 @@ function bootstrap(): void {
 
   // Connect PlayheadBus before workspace injection/load so all initial blocks register cleanly
   setActivePlayheadBus(engine.playheadBus);
+
+  const applyLatencyOffset = (offsetMs: number, persist: boolean) => {
+    const clamped = clampLatencyOffsetMs(offsetMs);
+    syncSlider.value = String(clamped);
+    syncReadout.textContent = `${clamped > 0 ? '+' : ''}${clamped} ms`;
+    syncButton.classList.toggle('has-offset', clamped !== 0);
+    engine.playheadBus.setLatencyOffsetMs(clamped);
+    if (persist) {
+      saveLatencyOffsetMs(clamped);
+      telemetry.info('audio', 'sync.offset_changed', { offsetMs: clamped });
+    }
+  };
+
+  applyLatencyOffset(loadLatencyOffsetMs(), false);
 
   const workspace = Blockly.inject(blocklyContainer, {
     renderer: 'zelos',
@@ -542,6 +565,28 @@ function bootstrap(): void {
     void copyTextToClipboard(code).then((copied) => {
       showToast(copied ? 'Strudel code copied!' : 'Select code to copy.');
     });
+  });
+
+  const setSyncPopoverOpen = (open: boolean) => {
+    syncPopover.hidden = !open;
+    syncButton.classList.toggle('is-active', open);
+    syncButton.setAttribute('aria-expanded', String(open));
+  };
+
+  syncButton.addEventListener('click', () => {
+    setSyncPopoverOpen(Boolean(syncPopover.hidden));
+  });
+
+  syncCloseButton.addEventListener('click', () => {
+    setSyncPopoverOpen(false);
+  });
+
+  syncSlider.addEventListener('input', () => {
+    applyLatencyOffset(Number(syncSlider.value), true);
+  });
+
+  syncResetButton.addEventListener('click', () => {
+    applyLatencyOffset(0, true);
   });
 
   registerSW({

@@ -10,7 +10,11 @@ import {
   scheduleMetronomeClick,
 } from './engine.ts';
 import { PlayheadBus } from './playhead-bus.ts';
-import { PHASE0_DEMO_BLOCK_ID, createPhase0TestPattern } from './samples.ts';
+import {
+  PHASE0_DEMO_BLOCK_ID,
+  createPhase0TestPattern,
+  resolveSamplesBaseUrl,
+} from './samples.ts';
 
 interface MockAudioNode {
   connections: unknown[];
@@ -446,5 +450,16 @@ describe('Phase 0 Audio Core', () => {
     oscs[0]!.onended?.();
     expect(oscs[0]!.disconnect).toHaveBeenCalled();
     expect(gains[0]!.disconnect).toHaveBeenCalled();
+  });
+
+  it('resolves samples base URL across root and subpath deployments', () => {
+    expect(resolveSamplesBaseUrl('http://127.0.0.1:4173/')).toBe('/samples/');
+    expect(
+      resolveSamplesBaseUrl('https://chndranndr.github.io/strudel-block/'),
+    ).toBe('/strudel-block/samples/');
+    expect(
+      resolveSamplesBaseUrl('https://chndranndr.github.io/strudel-block/index.html#s=abc'),
+    ).toBe('/strudel-block/samples/');
+    expect(resolveSamplesBaseUrl()).toBe('/samples/');
   });
 });

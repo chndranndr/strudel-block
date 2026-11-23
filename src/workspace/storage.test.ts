@@ -6,15 +6,21 @@ import { BLOCK_TYPES, registerStudioBlocks } from './blocks.ts';
 import { SONG_PRESETS } from './presets.ts';
 import {
   AUTOSAVE_DEBOUNCE_MS,
+  LATENCY_OFFSET_STORAGE_KEY,
+  MAX_LATENCY_OFFSET_MS,
+  MIN_LATENCY_OFFSET_MS,
   STORAGE_KEY,
   URL_HASH_PREFIX,
   WorkspaceAutosaver,
   buildShareUrl,
   captureWorkspaceSongState,
+  clampLatencyOffsetMs,
   clampStudioBpm,
   decodeSongFromHash,
   encodeSongToHash,
+  loadLatencyOffsetMs,
   loadSongFromLocalStorage,
+  saveLatencyOffsetMs,
   saveSongToLocalStorage,
   type StorageLike,
   type StoredSongState,
@@ -203,6 +209,40 @@ describe('Persistence & URL Hash Sharing', () => {
     expect(loadSongFromLocalStorage(mem)?.bpm).toBe(124);
 
     autosaver.dispose();
+  });
+
+  it('clamps and persists Bluetooth latency offset safely across storage errors', () => {
+    expect(MIN_LATENCY_OFFSET_MS).toBe(-50);
+    expect(MAX_LATENCY_OFFSET_MS).toBe(250);
+    expect(clampLatencyOffsetMs(-200)).toBe(-50);
+    expect(clampLatencyOffsetMs(500)).toBe(250);
+    expect(clampLatencyOffsetMs(Number.NaN)).toBe(0);
+    expect(clampLatencyOffsetMs(37.4)).toBe(37);
+
+    const mem = createMemoryStorage();
+    expect(loadLatencyOffsetMs(mem)).toBe(0);
+
+    expect(saveLatencyOffsetMs(90, mem)).toBe(true);
+    expect(mem.getItem(LATENCY_OFFSET_STORAGE_KEY)).toBe('90');
+    expect(loadLatencyOffsetMs(mem)).toBe(90);
+
+    // Clamps out-of-range inputs when saving or restoring corrupted entries
+    expect(saveLatencyOffsetMs(400, mem)).toBe(true);
+    expect(loadLatencyOffsetMs(mem)).toBe(250);
+
+    mem.store.set(LATENCY_OFFSET_STORAGE_KEY, 'not-a-number');
+    expect(loadLatencyOffsetMs(mem)).toBe(0);
+
+    const throwingStorage: StorageLike = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    expect(saveLatencyOffsetMs(40, throwingStorage)).toBe(false);
+    expect(loadLatencyOffsetMs(throwingStorage)).toBe(0);
   });
 });
 

@@ -169,7 +169,24 @@ async function main() {
         audioState: playingInfo.health?.audioState,
       });
 
-      // Journey 6: Visual legibility screenshot capture
+      // Journey 6: Bluetooth Sync Offset Control & Persistence
+      await browser.click('#btn-sync');
+      await browser.waitFor('document.getElementById("sync-popover")?.hidden === false', 5000);
+      await browser.evalJs(`(() => {
+        const slider = document.getElementById('sync-slider');
+        slider.value = '80';
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await browser.waitFor('document.getElementById("sync-readout")?.textContent?.trim() === "+80 ms"', 5000);
+      const savedSync = await browser.evalJs('localStorage.getItem("strudel-block-studio:latency-offset-ms:v1")');
+      assert.equal(savedSync, '80', 'Bluetooth sync offset must persist to localStorage');
+      await browser.click('#btn-sync-reset');
+      await browser.waitFor('document.getElementById("sync-readout")?.textContent?.trim() === "0 ms"', 5000);
+      await browser.click('#btn-sync-close');
+      await browser.waitFor('document.getElementById("sync-popover")?.hidden === true', 5000);
+      gates.push({ gate: 'journey_bluetooth_sync_offset', status: 'pass' });
+
+      // Journey 7: Visual legibility screenshot capture (clean desktop 1280x840)
       const shotPath = path.join(session.artifactsDir, 'eval-studio.png');
       const shot = await browser.captureScreenshot(shotPath);
       const pngHeader = fs.readFileSync(shot.path).subarray(0, 4).toString('hex');
@@ -180,6 +197,106 @@ async function main() {
         bytes: shot.bytes,
       });
 
+      // Journey 8: Custom Field Editing (DropDownDiv 1/16 resolution + pad toggle + live Peek & autosave)
+      // Pick first drum grid block's SVG field (width ~148px) using real pointer events
+      await browser.clickPoint('#blockly-container svg.blocklySvg .blocklyEditableField rect[width="148"]');
+      await browser.waitFor('Boolean(document.querySelector(".blocklyDropDownDiv .drum-grid-editor"))', 5000);
+      const editorCheck = await browser.evalJs(`(() => {
+        const pads = document.querySelectorAll('.drum-grid-editor .drum-pad');
+        const contentRect = document.querySelector('.blocklyDropDownContent')?.getBoundingClientRect();
+        const editorRect = document.querySelector('.drum-grid-editor')?.getBoundingClientRect();
+        return {
+          padCount: pads.length,
+          clippedBottom: Boolean(contentRect && editorRect && editorRect.bottom > contentRect.bottom + 2),
+          padHeight: pads[0]?.getBoundingClientRect().height ?? 0,
+        };
+      })()`);
+      assert.equal(editorCheck.padCount, 48, '8-Bit Adventure drum grid must render 48 pads (3x16)');
+      assert.equal(editorCheck.clippedBottom, false, '1/16 Drum Beat popup must fit inside DropDownContent');
+      assert.ok(editorCheck.padHeight >= 44, `1/16 drum pad height (${editorCheck.padHeight}) must be >= 44px`);
+
+      // Switch to 1/4 resolution cleanly, toggle kick step 1, verify Peek code + autosave update
+      await browser.click('.drum-grid-editor .resolution-btn[aria-label*="4 steps"]');
+      await browser.waitFor('document.querySelectorAll(".drum-grid-editor .drum-pad").length === 12', 5000);
+      await browser.clickPoint('.drum-grid-editor .drum-pad[data-row="0"][data-col="1"]');
+      await browser.waitFor('(document.getElementById("code-drawer-output")?.textContent ?? "").includes("bd bd")', 5000);
+      await browser.click('.drum-grid-editor .dropdown-btn-primary');
+      await browser.waitFor('!document.querySelector(".blocklyDropDownDiv .drum-grid-editor")', 5000);
+      await browser.waitFor('Boolean(localStorage.getItem("strudel-block-studio:workspace:v1"))', 5000);
+      gates.push({ gate: 'journey_custom_field_editing', status: 'pass' });
+
+      // Journey 9: Tablet Viewport (768x1024) Layout & Overlay Drawer Check
+      await browser.setViewport(768, 1024, true);
+      await browser.evalJs('window.dispatchEvent(new Event("resize"))');
+      await browser.waitFor('window.innerWidth === 768', 5000);
+      const tabletMetrics = await browser.evalJs(`(() => {
+        const overflow = document.documentElement.scrollWidth - window.innerWidth;
+        const buttons = Array.from(document.querySelectorAll('header button, header select')).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        });
+        const tooShort = buttons.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.id || el.className);
+        const drawer = document.getElementById('code-drawer');
+        const drawerStyle = drawer ? getComputedStyle(drawer) : null;
+        const drawerRect = drawer ? drawer.getBoundingClientRect() : null;
+        return {
+          overflow,
+          tooShort,
+          drawerPosition: drawerStyle?.position ?? null,
+          drawerRight: drawerRect?.right ?? 0,
+        };
+      })()`);
+      assert.ok(tabletMetrics.overflow <= 1, `Tablet viewport horizontal overflow detected: ${tabletMetrics.overflow}px`);
+      assert.equal(tabletMetrics.tooShort.length, 0, `Toolbar controls shorter than 44px: ${tabletMetrics.tooShort.join(', ')}`);
+      assert.equal(tabletMetrics.drawerPosition, 'absolute', 'Code drawer must overlay workspace at <=768px width');
+      assert.ok(tabletMetrics.drawerRight <= 769, `Overlay drawer extends past 768px viewport: ${tabletMetrics.drawerRight}`);
+      await browser.setViewport(1280, 840, false);
+      await browser.evalJs('window.dispatchEvent(new Event("resize"))');
+      gates.push({ gate: 'journey_tablet_viewport', status: 'pass' });
+
+      // Journey 10: Malformed #s= Share Hash Recovery
+      await browser.navigate('about:blank');
+      await browser.navigate(`${session.url}#s=corrupt_not_valid_base64!!`);
+      await browser.waitFor('document.documentElement.dataset.studioHealth === "ready"', 10000);
+      const corruptToast = await browser.evalJs('document.getElementById("studio-toast")?.textContent?.trim() ?? ""');
+      assert.ok(corruptToast.includes("couldn't be read"), `Expected graceful malformed link toast, got: ${corruptToast}`);
+      const recoveredBlocks = await browser.evalJs('document.querySelectorAll("#blockly-container svg.blocklySvg .blocklyBlockCanvas g.blocklyDraggable").length');
+      assert.ok(recoveredBlocks >= 3, 'Workspace must recover cleanly on malformed #s= link');
+      gates.push({ gate: 'journey_malformed_share_recovery', status: 'pass' });
+
+      // Journey 11: True Offline PWA Reload & Playback Verification
+      await browser.navigate(session.url);
+      await browser.waitFor('document.documentElement.dataset.studioHealth === "ready"', 10000);
+      await browser.waitFor(
+        'typeof navigator.serviceWorker !== "undefined" && navigator.serviceWorker.ready.then(r => Boolean(r.active && r.active.state === "activated"))',
+        15000,
+      );
+      const hasController = await browser.evalJs('Boolean(navigator.serviceWorker.controller)');
+      if (!hasController) {
+        await browser.navigate(session.url);
+        await browser.waitFor(
+          'document.documentElement.dataset.studioHealth === "ready" && Boolean(navigator.serviceWorker.controller)',
+          10000,
+        );
+      }
+
+      await browser.setOffline(true);
+      try {
+        await browser.navigate(session.url);
+        await browser.waitFor('document.documentElement.dataset.studioHealth === "ready"', 10000);
+        await browser.waitFor(
+          'document.querySelectorAll("#blockly-container svg.blocklySvg .blocklyBlockCanvas g.blocklyDraggable").length >= 3',
+          10000,
+        );
+        await browser.click('#btn-play-stop');
+        await browser.waitFor('window.__STUDIO_TELEMETRY__?.getHealth().playing === true', 10000);
+        await browser.click('#btn-play-stop');
+        await browser.waitFor('window.__STUDIO_TELEMETRY__?.getHealth().playing === false', 5000);
+      } finally {
+        await browser.setOffline(false);
+      }
+      gates.push({ gate: 'journey_offline_pwa', status: 'pass' });
+
       const errors = browser.getErrors();
       assert.equal(errors.consoleErrors.length, 0, `Unexpected console errors: ${errors.consoleErrors.join('; ')}`);
       assert.equal(errors.pageExceptions.length, 0, `Unexpected page exceptions: ${errors.pageExceptions.join('; ')}`);
@@ -188,12 +305,12 @@ async function main() {
     });
   });
 
-  // Gate 9: Quality scorecard & gap ledger verification
+  // Final Gate: Quality scorecard & gap ledger verification
   const qualityDoc = fs.readFileSync(path.join(rootDir, 'docs', 'quality.md'), 'utf8');
   assert.ok(qualityDoc.includes('Verification scorecard') && qualityDoc.includes('Technical debt'), 'docs/quality.md must contain scorecard and debt ledger');
   gates.push({ gate: 'quality_scorecard_ledger', status: 'pass' });
 
-  console.log('[EVAL] All 9 Full-profile evaluation gates passed:');
+  console.log(`[EVAL] All ${gates.length} Full-profile evaluation gates passed:`);
   console.log(JSON.stringify(gates, null, 2));
 }
 

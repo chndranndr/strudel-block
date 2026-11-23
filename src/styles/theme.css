@@ -171,6 +171,71 @@ body {
   color: #4f3585;
 }
 
+.btn-sync.is-active,
+.btn-sync.has-offset {
+  background-color: var(--accent-pill);
+  border-color: var(--accent-pill-border);
+  color: #4f3585;
+}
+
+.sync-popover {
+  position: fixed;
+  top: 68px;
+  right: 16px;
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px;
+  border-radius: 16px;
+  border: 2px solid var(--border-soft);
+  background-color: var(--bg-toolbar);
+  box-shadow: 0 12px 32px rgba(45, 42, 50, 0.16);
+  z-index: 30;
+}
+
+.sync-popover[hidden] {
+  display: none;
+}
+
+.sync-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sync-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.sync-readout {
+  font-size: 0.88rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #4f3585;
+}
+
+.sync-slider {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--accent-active);
+  cursor: pointer;
+}
+
+.sync-hint {
+  margin: 4px 0 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sync-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .btn-metronome {
   display: inline-flex;
   align-items: center;

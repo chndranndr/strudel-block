@@ -182,6 +182,7 @@ export async function withStudioBrowser(session, fn) {
 
     await send('Page.enable');
     await send('Runtime.enable');
+    await send('Network.enable');
     await send('Log.enable');
     await send('Accessibility.enable');
 
@@ -241,6 +242,57 @@ export async function withStudioBrowser(session, fn) {
       }
     };
 
+    const clickPoint = async (selector) => {
+      const pt = await evalJs(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      })()`);
+      if (!pt) {
+        throw new Error(`Visible element not found for clickPoint: ${selector}`);
+      }
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: pt.x,
+        y: pt.y,
+        button: 'none',
+      });
+      await send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: pt.x,
+        y: pt.y,
+        button: 'left',
+        clickCount: 1,
+      });
+      await send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: pt.x,
+        y: pt.y,
+        button: 'left',
+        clickCount: 1,
+      });
+    };
+
+    const setOffline = async (offline) => {
+      await send('Network.emulateNetworkConditions', {
+        offline: Boolean(offline),
+        latency: 0,
+        downloadThroughput: offline ? 0 : -1,
+        uploadThroughput: offline ? 0 : -1,
+      });
+    };
+
+    const setViewport = async (width, height, mobile = false) => {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: Boolean(mobile),
+      });
+    };
+
     const captureScreenshot = async (outPath) => {
       const res = await send('Page.captureScreenshot', { format: 'png' });
       const buf = Buffer.from(res.data, 'base64');
@@ -252,7 +304,7 @@ export async function withStudioBrowser(session, fn) {
     const getAccessibilityAudit = async () => {
       const axTree = await send('Accessibility.getFullAXTree');
       const domAudit = await evalJs(`(() => {
-        const controls = Array.from(document.querySelectorAll('header button, header select, header input, aside button'));
+        const controls = Array.from(document.querySelectorAll('header button, header select, header input, aside button, #sync-popover button, #sync-popover input'));
         const unlabeled = [];
         for (const el of controls) {
           const ariaLabel = el.getAttribute('aria-label') || '';
@@ -308,7 +360,10 @@ export async function withStudioBrowser(session, fn) {
       evalJs,
       waitFor,
       click,
+      clickPoint,
       select,
+      setOffline,
+      setViewport,
       captureScreenshot,
       getAccessibilityAudit,
       getTelemetry,

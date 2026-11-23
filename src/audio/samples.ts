@@ -65,6 +65,27 @@ function collectSampleUrls(manifest: SampleMap, baseUrl: string): string[] {
   return urls;
 }
 
+export function resolveSamplesBaseUrl(baseUri?: string): string {
+  const candidate =
+    baseUri ??
+    (typeof document !== 'undefined' && typeof document.baseURI === 'string'
+      ? document.baseURI
+      : undefined);
+
+  if (candidate) {
+    try {
+      return new URL('samples/', candidate).pathname;
+    } catch {
+      // Fall through to build-time BASE_URL
+    }
+  }
+
+  const rawBase =
+    (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  return `${normalizedBase}samples/`;
+}
+
 /**
  * Registers built-in Web Audio synths, loads local `/samples/manifest.json`,
  * and pre-warms decoded buffers into AudioContext when available.
@@ -74,15 +95,16 @@ export async function loadLocalSamples(ctx?: AudioContext): Promise<void> {
     registerSynthSounds();
 
     if (typeof fetch === 'function') {
-      const response = await fetch('/samples/manifest.json');
+      const samplesBase = resolveSamplesBaseUrl();
+      const response = await fetch(`${samplesBase}manifest.json`);
       if (!response.ok) {
-        throw new Error(`Failed to load /samples/manifest.json (${response.status})`);
+        throw new Error(`Failed to load ${samplesBase}manifest.json (${response.status})`);
       }
       const manifest = (await response.json()) as SampleMap;
-      await samples(manifest, '/samples/');
+      await samples(manifest, samplesBase);
 
       if (ctx) {
-        const urls = collectSampleUrls(manifest, '/samples/');
+        const urls = collectSampleUrls(manifest, samplesBase);
         await Promise.allSettled(urls.map((url) => loadBuffer(url, ctx)));
       }
     }

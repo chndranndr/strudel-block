@@ -8,8 +8,8 @@
       name="description"
       content="Strudel Block Studio — playful visual block coding music studio for kids."
     />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
     <title>Strudel Block Studio</title>
   </head>
   <body>
@@ -59,6 +59,17 @@
             <span class="metronome-dot" data-beat="2"></span>
             <span class="metronome-dot" data-beat="3"></span>
           </span>
+        </button>
+
+        <button
+          id="btn-sync"
+          type="button"
+          class="btn-toolbar btn-sync"
+          aria-expanded="false"
+          aria-controls="sync-popover"
+          title="Adjust visual sync for Bluetooth headphones"
+        >
+          Sync
         </button>
 
         <button id="btn-undo" type="button" class="btn-toolbar" disabled>
@@ -130,6 +141,34 @@
           </div>
         </aside>
       </main>
+
+      <div
+        id="sync-popover"
+        class="sync-popover"
+        role="region"
+        aria-label="Bluetooth visual sync offset"
+        hidden
+      >
+        <div class="sync-popover-header">
+          <span class="sync-title">Bluetooth Sync</span>
+          <span id="sync-readout" class="sync-readout">0 ms</span>
+        </div>
+        <input
+          id="sync-slider"
+          class="sync-slider"
+          type="range"
+          min="-50"
+          max="250"
+          step="10"
+          value="0"
+          aria-label="Bluetooth sync offset in milliseconds"
+        />
+        <p class="sync-hint">Slide right if lights lead wireless audio.</p>
+        <div class="sync-actions">
+          <button id="btn-sync-reset" type="button" class="btn-drawer">Reset</button>
+          <button id="btn-sync-close" type="button" class="btn-drawer">Done</button>
+        </div>
+      </div>
 
       <div
         id="studio-toast"

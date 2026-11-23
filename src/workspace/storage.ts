@@ -8,6 +8,9 @@ import {
 import { CORE_BLOCK_TYPES } from './blocks.ts';
 
 export const STORAGE_KEY = 'strudel-block-studio:workspace:v1';
+export const LATENCY_OFFSET_STORAGE_KEY = 'strudel-block-studio:latency-offset-ms:v1';
+export const MIN_LATENCY_OFFSET_MS = -50;
+export const MAX_LATENCY_OFFSET_MS = 250;
 export const URL_HASH_PREFIX = '#s=';
 export const MIN_STUDIO_BPM = 60;
 export const MAX_STUDIO_BPM = 150;
@@ -39,6 +42,16 @@ export function clampStudioBpm(bpm: unknown): number {
     return DEFAULT_BPM;
   }
   return Math.max(MIN_STUDIO_BPM, Math.min(MAX_STUDIO_BPM, Math.round(bpm)));
+}
+
+export function clampLatencyOffsetMs(offsetMs: unknown): number {
+  if (typeof offsetMs !== 'number' || !Number.isFinite(offsetMs)) {
+    return 0;
+  }
+  return Math.max(
+    MIN_LATENCY_OFFSET_MS,
+    Math.min(MAX_LATENCY_OFFSET_MS, Math.round(offsetMs)),
+  );
 }
 
 function isValidBlockNode(node: unknown, depth: number): boolean {
@@ -269,6 +282,39 @@ export function clearSavedSong(storage?: StorageLike): void {
     target.removeItem?.(STORAGE_KEY);
   } catch {
     // Ignore storage access errors in locked-down browsers
+  }
+}
+
+export function saveLatencyOffsetMs(
+  offsetMs: number,
+  storage?: StorageLike,
+): boolean {
+  const target = resolveDefaultStorage(storage);
+  if (!target) {
+    return false;
+  }
+  try {
+    target.setItem(LATENCY_OFFSET_STORAGE_KEY, String(clampLatencyOffsetMs(offsetMs)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadLatencyOffsetMs(storage?: StorageLike): number {
+  const target = resolveDefaultStorage(storage);
+  if (!target) {
+    return 0;
+  }
+  try {
+    const raw = target.getItem(LATENCY_OFFSET_STORAGE_KEY);
+    if (!raw) {
+      return 0;
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? clampLatencyOffsetMs(parsed) : 0;
+  } catch {
+    return 0;
   }
 }
 

@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 const isVitest = Boolean(process.env.VITEST);
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH ?? './',
   plugins: isVitest
     ? []
     : [
@@ -17,6 +18,7 @@ export default defineConfig({
             theme_color: '#fbf8f3',
             background_color: '#fbf8f3',
             display: 'standalone',
+            scope: './',
             start_url: './',
             icons: [
               {
@@ -43,6 +45,21 @@ export default defineConfig({
           },
         }),
       ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-blockly', test: /node_modules[\\/]blockly/ },
+            {
+              name: 'vendor-strudel',
+              test: /node_modules[\\/](@strudel|superdough|@kabelsalat|fraction\.js)/,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     server: {
       deps: {
