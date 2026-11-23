@@ -7,6 +7,7 @@ import {
   bpmToCps,
   createMasterSafetyBus,
   createMetronomePattern,
+  scheduleCelebrationChime,
   scheduleMetronomeClick,
 } from './engine.ts';
 import { PlayheadBus } from './playhead-bus.ts';
@@ -461,5 +462,68 @@ describe('Phase 0 Audio Core', () => {
       resolveSamplesBaseUrl('https://chndranndr.github.io/strudel-block/index.html#s=abc'),
     ).toBe('/strudel-block/samples/');
     expect(resolveSamplesBaseUrl()).toBe('/samples/');
+  });
+
+  it('schedules a 4-note ascending celebration chime through MasterSafetyBus', () => {
+    const mock = createMockAudioContext('running');
+    const safetyBus = createMasterSafetyBus(mock.ctx);
+    const makeParam = () => ({
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    });
+    const oscs: Array<{
+      type: string;
+      frequency: ReturnType<typeof makeParam>;
+      connect: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+      start: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+      onended: (() => void) | null;
+    }> = [];
+    const gains: Array<{
+      gain: ReturnType<typeof makeParam>;
+      connect: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }> = [];
+
+    const ctxWithOsc = mock.ctx as unknown as {
+      createOscillator: ReturnType<typeof vi.fn>;
+      createGain: ReturnType<typeof vi.fn>;
+    };
+    ctxWithOsc.createOscillator = vi.fn(() => {
+      const osc = {
+        ...createMockNode(),
+        type: 'sine',
+        frequency: makeParam(),
+        start: vi.fn(),
+        stop: vi.fn(),
+        onended: null,
+      };
+      oscs.push(osc);
+      return osc;
+    });
+    ctxWithOsc.createGain = vi.fn(() => {
+      const g = {
+        ...createMockNode(),
+        gain: makeParam(),
+      };
+      gains.push(g);
+      return g;
+    });
+
+    scheduleCelebrationChime(mock.ctx, safetyBus);
+
+    expect(oscs).toHaveLength(4);
+    expect(oscs.map((o) => o.frequency.setValueAtTime.mock.calls[0]?.[0])).toEqual([
+      523.25, 659.25, 783.99, 1046.5,
+    ]);
+    for (let i = 0; i < 4; i++) {
+      expect(oscs[i]!.connect).toHaveBeenCalledWith(gains[i]);
+      expect(gains[i]!.connect).toHaveBeenCalledWith(safetyBus.input);
+    }
+    oscs[0]!.onended?.();
+    expect(oscs[0]!.disconnect).toHaveBeenCalled();
+    expect(gains[0]!.disconnect).toHaveBeenCalled();
   });
 });

@@ -219,7 +219,7 @@ async function main() {
       await browser.click('.drum-grid-editor .resolution-btn[aria-label*="4 steps"]');
       await browser.waitFor('document.querySelectorAll(".drum-grid-editor .drum-pad").length === 12', 5000);
       await browser.clickPoint('.drum-grid-editor .drum-pad[data-row="0"][data-col="1"]');
-      await browser.waitFor('(document.getElementById("code-drawer-output")?.textContent ?? "").includes("bd bd")', 5000);
+      await browser.waitFor('(document.getElementById("code-drawer-output")?.textContent ?? "").includes("bd ~ bd bd")', 5000);
       await browser.click('.drum-grid-editor .dropdown-btn-primary');
       await browser.waitFor('!document.querySelector(".blocklyDropDownDiv .drum-grid-editor")', 5000);
       await browser.waitFor('Boolean(localStorage.getItem("strudel-block-studio:workspace:v1"))', 5000);
@@ -296,6 +296,94 @@ async function main() {
         await browser.setOffline(false);
       }
       gates.push({ gate: 'journey_offline_pwa', status: 'pass' });
+
+      // Journey 12: Phase 4 Guided Missions Drawer, Progress & Celebrations
+      await browser.click('#btn-code-drawer');
+      await browser.waitFor('document.getElementById("code-drawer")?.hidden === false', 5000);
+      await browser.click('#btn-missions');
+      await browser.waitFor('document.getElementById("missions-drawer")?.hidden === false', 5000);
+      const missionsCheck1 = await browser.evalJs(`(() => ({
+        codeHidden: document.getElementById('code-drawer')?.hidden ?? null,
+        codeExpanded: document.getElementById('btn-code-drawer')?.getAttribute('aria-expanded'),
+        missionsExpanded: document.getElementById('btn-missions')?.getAttribute('aria-expanded'),
+        cardCount: document.querySelectorAll('#missions-list .mission-card').length,
+      }))()`);
+      assert.equal(missionsCheck1.codeHidden, true, 'Opening Missions drawer must close Peek at Code');
+      assert.equal(missionsCheck1.codeExpanded, 'false');
+      assert.equal(missionsCheck1.missionsExpanded, 'true');
+      assert.equal(missionsCheck1.cardCount, 6, 'Missions drawer must render all 6 guided missions');
+
+      await browser.click('#btn-missions-reset');
+      await browser.waitFor('localStorage.getItem("strudel-block-studio:missions:v1") === null', 5000);
+      const rhythmProBefore = await browser.evalJs(
+        'Boolean(document.querySelector(\'#missions-list .mission-card[data-mission-id="rhythm-pro"].is-complete\'))',
+      );
+      assert.equal(rhythmProBefore, false, 'Rhythm Pro must be incomplete while Drum Beat is 1/4');
+
+      // Edit drum grid to trigger live completion of Rhythm Pro (1/16)
+      await browser.clickPoint('#blockly-container svg.blocklySvg .blocklyEditableField rect[width="148"]');
+      await browser.waitFor('Boolean(document.querySelector(".blocklyDropDownDiv .drum-grid-editor"))', 5000);
+      await browser.click('.drum-grid-editor .resolution-btn[aria-label*="16 steps"]');
+      await browser.waitFor('document.querySelectorAll(".drum-grid-editor .drum-pad").length === 48', 5000);
+      await browser.click('.drum-grid-editor .dropdown-btn-primary');
+      await browser.waitFor('!document.querySelector(".blocklyDropDownDiv .drum-grid-editor")', 5000);
+
+      await browser.waitFor(
+        '(localStorage.getItem("strudel-block-studio:missions:v1") ?? "").includes("rhythm-pro") && Boolean(document.querySelector(\'#missions-list .mission-card[data-mission-id="rhythm-pro"].is-complete\'))',
+        5000,
+      );
+      const missionsCompletedState = await browser.evalJs(`(() => ({
+        badge: document.getElementById('missions-badge')?.textContent?.trim() ?? '',
+        stored: localStorage.getItem('strudel-block-studio:missions:v1') ?? '',
+        metric: window.__STUDIO_TELEMETRY__?.getMetrics().missionCompleteCount ?? 0,
+        rhythmProCardComplete: Boolean(document.querySelector('#missions-list .mission-card[data-mission-id="rhythm-pro"].is-complete')),
+      }))()`);
+      assert.ok(missionsCompletedState.stored.includes('rhythm-pro'), 'Completed Rhythm Pro mission must persist');
+      assert.ok(missionsCompletedState.metric >= 1, 'missionCompleteCount metric must increment');
+      assert.equal(missionsCompletedState.rhythmProCardComplete, true, 'Rhythm Pro card must render as complete');
+
+      await browser.click('#btn-missions-reset');
+      await browser.waitFor(
+        'localStorage.getItem("strudel-block-studio:missions:v1") === null && (document.getElementById("studio-toast")?.textContent ?? "").includes("Mission progress reset.")',
+        5000,
+      );
+      await browser.click('#btn-close-missions');
+      await browser.waitFor('document.getElementById("missions-drawer")?.hidden === true', 5000);
+      gates.push({
+        gate: 'journey_guided_missions',
+        status: 'pass',
+        earnedBadge: missionsCompletedState.badge,
+      });
+
+      // Journey 13: Offline Post-Limiter WAV Audio Clip Export
+      await browser.click('#btn-export-wav');
+      await browser.waitFor('document.getElementById("btn-export-wav")?.getAttribute("aria-pressed") === "true"', 10000);
+      await new Promise((r) => setTimeout(r, 300));
+      await browser.click('#btn-export-wav');
+      await browser.waitFor(
+        'document.getElementById("btn-export-wav")?.getAttribute("aria-pressed") === "false" && (window.__STUDIO_TELEMETRY__?.getMetrics().audioExportCount ?? 0) >= 1',
+        5000,
+      );
+      const exportResult = await browser.evalJs(`(() => {
+        const snap = window.__STUDIO_TELEMETRY__?.getSnapshot();
+        const span = [...(snap?.traces ?? [])].reverse().find((t) => t.name === 'audio.export_wav');
+        return {
+          playing: snap?.health.playing ?? null,
+          toast: document.getElementById('studio-toast')?.textContent?.trim() ?? '',
+          exportCount: snap?.metrics.audioExportCount ?? 0,
+          spanStatus: span?.status ?? null,
+          bytes: span?.attrs?.bytes ?? 0,
+        };
+      })()`);
+      assert.equal(exportResult.playing, false, 'Auto-started playback must stop cleanly after WAV export');
+      assert.ok(exportResult.toast.includes('Saved strudel-song-'), `Expected saved WAV toast, got: ${exportResult.toast}`);
+      assert.equal(exportResult.spanStatus, 'ok', 'audio.export_wav trace span must succeed');
+      assert.ok(Number(exportResult.bytes) >= 44, `Exported WAV bytes (${exportResult.bytes}) must include valid header`);
+      gates.push({
+        gate: 'journey_wav_audio_export',
+        status: 'pass',
+        bytes: exportResult.bytes,
+      });
 
       const errors = browser.getErrors();
       assert.equal(errors.consoleErrors.length, 0, `Unexpected console errors: ${errors.consoleErrors.join('; ')}`);

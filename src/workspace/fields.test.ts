@@ -11,6 +11,7 @@ import {
   DRUM_ROWS,
   DRUM_STEPS,
   FieldDrumGrid,
+  clampDropDownInWorkspace,
   createDefaultDrumGrid,
   getDrumPlayheadTranslateX,
   getDrumStepMetrics,
@@ -517,6 +518,52 @@ describe('Custom Blockly Fields & 12 Core Blocks', () => {
     } finally {
       bus.dispose();
       setActivePlayheadBus(null);
+      if (previousDoc === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = previousDoc;
+      }
+    }
+  });
+
+  it('clamps Blockly DropDownDiv below #blockly-container top and hides detached arrow when overflowing', () => {
+    const previousDoc = (globalThis as { document?: unknown }).document;
+    const arrow = { style: { display: '' } };
+    let ddTopRect = 0;
+    const dropDownDiv = {
+      style: { top: '-134px' },
+      parentElement: null as unknown,
+      getBoundingClientRect: () => ({ top: ddTopRect }),
+      querySelector: (selector: string) =>
+        selector === '.blocklyDropDownArrow' ? arrow : null,
+    };
+    const boundsEl = {
+      getBoundingClientRect: () => ({ top: 134 }),
+    };
+    dropDownDiv.parentElement = boundsEl;
+
+    const getContentDivSpy = vi
+      .spyOn(Blockly.DropDownDiv, 'getContentDiv')
+      .mockReturnValue({ parentElement: dropDownDiv } as unknown as HTMLDivElement);
+    (globalThis as { document?: unknown }).document = {
+      getElementById: (id: string) => (id === 'blockly-container' ? boundsEl : null),
+    };
+
+    try {
+      // Case 1: overflowing into toolbar area -> shift down to container.top + padding (8px) & hide arrow
+      clampDropDownInWorkspace(8);
+      expect(dropDownDiv.style.top).toBe('8px');
+      expect(arrow.style.display).toBe('none');
+
+      // Case 2: already inside workspace bounds -> leave style.top and arrow untouched
+      ddTopRect = 180;
+      dropDownDiv.style.top = '46px';
+      arrow.style.display = 'block';
+      clampDropDownInWorkspace(8);
+      expect(dropDownDiv.style.top).toBe('46px');
+      expect(arrow.style.display).toBe('block');
+    } finally {
+      getContentDivSpy.mockRestore();
       if (previousDoc === undefined) {
         delete (globalThis as { document?: unknown }).document;
       } else {

@@ -176,6 +176,47 @@ export function scheduleMetronomeClick(
   osc.stop(stopTime);
 }
 
+const CELEBRATION_CHIME_FREQS = [523.25, 659.25, 783.99, 1046.5] as const;
+
+/**
+ * Schedules a gentle 4-note ascending arpeggio chime through MasterSafetyBus
+ * when a child completes a guided mission.
+ */
+export function scheduleCelebrationChime(
+  ctx: AudioContext,
+  safetyBus: MasterSafetyBus,
+): void {
+  if (typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') {
+    return;
+  }
+
+  const baseTime = ctx.currentTime + 0.01;
+  for (let i = 0; i < CELEBRATION_CHIME_FREQS.length; i++) {
+    const freq = CELEBRATION_CHIME_FREQS[i]!;
+    const noteStart = baseTime + i * 0.085;
+    const noteEnd = noteStart + 0.16;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.connect(gain);
+    gain.connect(safetyBus.input);
+
+    osc.frequency.setValueAtTime(freq, noteStart);
+    gain.gain.setValueAtTime(0.0001, noteStart);
+    gain.gain.linearRampToValueAtTime(0.18, noteStart + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
+
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
+
+    osc.start(noteStart);
+    osc.stop(noteEnd + 0.01);
+  }
+}
+
 /**
  * Builds the 4-beat per cycle clock-locked metronome pattern (Beat 1 accented).
  */
@@ -453,6 +494,13 @@ export class AudioEngine {
 
   getSafetyBus(): MasterSafetyBus | null {
     return this.safetyBus;
+  }
+
+  playCelebrationChime(): void {
+    if (!this.ctx || !this.safetyBus || this.ctx.state !== 'running') {
+      return;
+    }
+    scheduleCelebrationChime(this.ctx, this.safetyBus);
   }
 
   dispose(): void {

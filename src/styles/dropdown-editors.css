@@ -5,6 +5,7 @@ body .blocklyDropDownDiv {
   border-width: 2px;
   box-shadow: 0 12px 32px rgba(45, 42, 50, 0.16);
   outline: none;
+  transition: opacity 0.12s ease !important;
 }
 
 body .blocklyDropDownDiv:focus {

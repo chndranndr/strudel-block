@@ -25,6 +25,9 @@ export interface StudioMetrics {
   lastCompileMs: number;
   presetLoadCount: number;
   shareCount: number;
+  missionCompleteCount: number;
+  audioExportCount: number;
+  audioExportErrorCount: number;
   playbackStartCount: number;
   playbackStopCount: number;
   auditionCount: number;
@@ -134,6 +137,9 @@ function createDefaultMetrics(): StudioMetrics {
     lastCompileMs: 0,
     presetLoadCount: 0,
     shareCount: 0,
+    missionCompleteCount: 0,
+    audioExportCount: 0,
+    audioExportErrorCount: 0,
     playbackStartCount: 0,
     playbackStopCount: 0,
     auditionCount: 0,

@@ -42,6 +42,7 @@ This contract governs every ordinary feature, bug fix, refactor, documentation, 
 5. For applicable behavior code, use strict TDD (`red -> green -> refactor`); add or extend tests only for uncovered behavior, boundaries, failure modes, or invariants, derived from requirements rather than implementation internals. Use proportionate verification (such as `npm run legibility` or `npm run eval`) for UI, browser, build, and config surfaces.
 6. Broaden verification to affected boundaries and plausible regressions, run `npm run check` and `npm test` (plus `npm run build` and `npm run eval` when runtime/UI/assets change), review the result, and report pass, fail, skipped, or blocked evidence with its actual scope and any unexercised surfaces.
 7. Remove only evidenced, in-scope slop with the smallest safe diff; route deterministic recurring failures through `/kuskus harden` into `scripts/` or `src/**/*.test.ts`.
+8. Exercise abstract thinking.
 
 ## Non-negotiable product invariants
 

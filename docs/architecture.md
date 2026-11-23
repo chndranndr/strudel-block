@@ -4,18 +4,19 @@
 
 Strudel Block Studio uses a unidirectional reactive pipeline with vanilla TypeScript + CSS around a Blockly `zelos` workspace (`ADR-01`), direct AST-to-`Pattern` compilation without `eval()` (`ADR-02`), structured field serialization (`ADR-03`), and audio-timestamped SVG playhead sync (`ADR-04`):
 
-1. **Workspace & State (`src/workspace/`)**: Block definitions, pastel Zelos theme, custom SVG + `DropDownDiv` editors (`FieldDrumGrid`, `FieldMiniPiano` supporting `2`/`4`/`8`/`16` step resolutions and `_` holds), 4 starter presets, `localStorage` autosave, and `fflate` `#s=` URL hash serialization.
+1. **Workspace & State (`src/workspace/`)**: Block definitions, pastel Zelos theme, custom SVG + `DropDownDiv` editors (`FieldDrumGrid`, `FieldMiniPiano` supporting `2`/`4`/`8`/`16` step resolutions and `_` holds), 4 starter presets, 6 AST-evaluated Guided Missions (`missions.ts`), and `localStorage` + `fflate` `#s=` storage/persistence (`storage.ts`).
 2. **Compiler (`src/compiler/`)**:
    - `ast-to-pattern.ts`: walks active connected `song_root` trees, applies clamped speed multipliers (`0.25x`–`8x`), injects `stepTicks(blockId, steps)` before outer time modifiers, filters UI/drag noise with a 150ms debounce, and retains the last valid `Pattern` on transient errors.
    - `ast-to-code.ts`: read-only Strudel code formatter for the "Peek at Code" drawer with explicit rest (`~`) and hold (`_`) tokens and zero `stepTicks` telemetry.
 3. **Audio & Visual Sync (`src/audio/`)**:
-   - `playhead-bus.ts`: dependency-free `requestAnimationFrame` bus compensating for `baseLatency + outputLatency`, deduplicating per-block ticks, and mutating SVG playheads without triggering layout reflow.
-   - `engine.ts`: lazy `AudioContext` unlock/resume, `Cyclist` scheduler wrapper, 4-beat optional metronome (`__metronome__`), split `_playhead` vs `_metronome` vs audio `onTrigger` routing, and permanent `MasterSafetyBus` (`DynamicsCompressorNode` + ceiling `GainNode`).
-   - `samples.ts`: local `/samples/manifest.json` loader, Web Audio synth registration, one-shot audition router, and legacy Phase 0 demo helper.
+   - `playhead-bus.ts`: dependency-free `requestAnimationFrame` bus compensating for `baseLatency + outputLatency` + Bluetooth sync offset, deduplicating per-block ticks, and mutating SVG playheads without triggering layout reflow.
+   - `engine.ts`: lazy `AudioContext` unlock/resume, `Cyclist` scheduler wrapper, 4-beat optional metronome (`__metronome__`), limiter-routed celebration chime, split `_playhead` vs `_metronome` vs audio `onTrigger` routing, and permanent `MasterSafetyBus` (`DynamicsCompressorNode` + ceiling `GainNode`).
+   - `recorder.ts`: client-side stereo PCM16 WAV clip exporter tapping post-limiter `safetyBus.masterGain` via inline `AudioWorkletNode` with `ScriptProcessorNode` fallback.
+   - `samples.ts`: subpath-safe `/samples/manifest.json` loader, Web Audio synth registration, one-shot audition router, and legacy Phase 0 demo helper.
 4. **Offline Telemetry (`src/telemetry/`)**:
    - `studio-telemetry.ts`: dependency-free structured logger, bounded span/log ring buffers, counters, `window.__STUDIO_TELEMETRY__` handle, and DOM `#studio-health` / `data-studio-health` health publisher.
 5. **Composition Root & Styles (`src/main.ts`, `src/styles/`)**:
-   - `src/main.ts` wires Blockly, compiler, engine, playhead bus, autosaver, telemetry, toolbar controls, Peek drawer, and `vite-plugin-pwa` offline registration.
+   - `src/main.ts` wires Blockly, compiler, engine, recorder, playhead bus, autosaver, Guided Missions + confetti celebration, telemetry, toolbar controls, drawers, and `vite-plugin-pwa` offline registration.
    - `src/styles/theme.css` and `src/styles/dropdown-editors.css` provide responsive pastel layout and touch-friendly popup styles.
 
 ## Module inventory (`src/`)
@@ -32,11 +33,13 @@ Strudel Block Studio uses a unidirectional reactive pipeline with vanilla TypeSc
 | `src/workspace/field-drum-grid.ts` | Workspace | `FieldDrumGrid` 3-row (`bd`, `sd`, `hh`) matrix (`2/4/8/16` steps), swipe-to-paint, SVG playhead |
 | `src/workspace/field-mini-piano.ts` | Workspace | `FieldMiniPiano` pentatonic/chromatic note sequencer (`2/4/8/16` steps, `~` rest, `-` hold), SVG playhead |
 | `src/workspace/presets.ts` | Workspace | 4 curated starter songs (`happy-pop`, `sleepy-lullaby`, `8bit-adventure`, `silly-jungle`) |
-| `src/workspace/storage.ts` | Workspace | `localStorage` autosave/restore and `fflate` `#s=` URL codec with strict validation |
+| `src/workspace/missions.ts` | Workspace | Pure AST Guided Missions evaluator (`beat-maker` through `studio-producer`) |
+| `src/workspace/storage.ts` | Workspace | `localStorage` autosave/missions/sync offset persistence and `fflate` `#s=` URL codec |
 | `src/compiler/ast-to-pattern.ts` | Compiler | Direct Blockly AST -> `@strudel/core` `Pattern` compiler + `LivePatternCompiler` |
 | `src/compiler/ast-to-code.ts` | Compiler | Read-only Strudel code emitter for the Peek at Code drawer |
-| `src/audio/engine.ts` | Audio | `AudioEngine`, `MasterSafetyBus`, `wireSuperdoughToSafetyBus`, `createMetronomePattern` |
-| `src/audio/samples.ts` | Audio | `loadLocalSamples`, `auditionSound`, `auditionNote`, `createPhase0TestPattern` |
+| `src/audio/engine.ts` | Audio | `AudioEngine`, `MasterSafetyBus`, `wireSuperdoughToSafetyBus`, `createMetronomePattern`, `scheduleCelebrationChime` |
+| `src/audio/recorder.ts` | Audio | Post-limiter stereo PCM16 WAV recorder & encoder (`AudioClipRecorder`, `encodePcm16Wav`) |
+| `src/audio/samples.ts` | Audio | `loadLocalSamples`, `resolveSamplesBaseUrl`, `auditionSound`, `auditionNote`, `createPhase0TestPattern` |
 | `src/audio/playhead-bus.ts` | Audio / Sync | `PlayheadBus` rAF queue and global field registration helpers |
 | `src/telemetry/studio-telemetry.ts` | Telemetry | Offline structured logs, metrics, spans, and `#studio-health` DOM publisher |
 

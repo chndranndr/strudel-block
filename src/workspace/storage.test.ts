@@ -9,6 +9,7 @@ import {
   LATENCY_OFFSET_STORAGE_KEY,
   MAX_LATENCY_OFFSET_MS,
   MIN_LATENCY_OFFSET_MS,
+  MISSIONS_STORAGE_KEY,
   STORAGE_KEY,
   URL_HASH_PREFIX,
   WorkspaceAutosaver,
@@ -16,10 +17,13 @@ import {
   captureWorkspaceSongState,
   clampLatencyOffsetMs,
   clampStudioBpm,
+  clearCompletedMissionIds,
   decodeSongFromHash,
   encodeSongToHash,
+  loadCompletedMissionIds,
   loadLatencyOffsetMs,
   loadSongFromLocalStorage,
+  saveCompletedMissionIds,
   saveLatencyOffsetMs,
   saveSongToLocalStorage,
   type StorageLike,
@@ -243,6 +247,48 @@ describe('Persistence & URL Hash Sharing', () => {
     };
     expect(saveLatencyOffsetMs(40, throwingStorage)).toBe(false);
     expect(loadLatencyOffsetMs(throwingStorage)).toBe(0);
+  });
+
+  it('persists and allowlists completed mission IDs safely across corrupt or failing storage', () => {
+    const mem = createMemoryStorage();
+    expect(Array.from(loadCompletedMissionIds(mem))).toEqual([]);
+
+    expect(
+      saveCompletedMissionIds(['beat-maker', 'unknown-id', 'beat-maker', 'speed-wizard'], mem),
+    ).toBe(true);
+    expect(JSON.parse(mem.getItem(MISSIONS_STORAGE_KEY) ?? '[]')).toEqual([
+      'beat-maker',
+      'speed-wizard',
+    ]);
+
+    const loaded = loadCompletedMissionIds(mem);
+    expect(loaded.has('beat-maker')).toBe(true);
+    expect(loaded.has('speed-wizard')).toBe(true);
+    expect(loaded.size).toBe(2);
+
+    mem.store.set(MISSIONS_STORAGE_KEY, JSON.stringify(['bogus', 123, 'storyteller']));
+    expect(Array.from(loadCompletedMissionIds(mem))).toEqual(['storyteller']);
+
+    mem.store.set(MISSIONS_STORAGE_KEY, '{invalid json');
+    expect(Array.from(loadCompletedMissionIds(mem))).toEqual([]);
+
+    clearCompletedMissionIds(mem);
+    expect(mem.getItem(MISSIONS_STORAGE_KEY)).toBeNull();
+
+    const throwingStorage: StorageLike = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    expect(saveCompletedMissionIds(['beat-maker'], throwingStorage)).toBe(false);
+    expect(Array.from(loadCompletedMissionIds(throwingStorage))).toEqual([]);
+    expect(() => clearCompletedMissionIds(throwingStorage)).not.toThrow();
   });
 });
 

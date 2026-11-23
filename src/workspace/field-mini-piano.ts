@@ -6,6 +6,7 @@ import {
 } from '../audio/playhead-bus.ts';
 import { auditionNote } from '../audio/samples.ts';
 import {
+  clampDropDownInWorkspace,
   getStepRulerLabels,
   isValidStepCount,
   STEP_RESOLUTION_OPTIONS,
@@ -550,6 +551,7 @@ export class FieldMiniPiano
         renderSlots();
         if (Blockly.DropDownDiv.isVisible()) {
           Blockly.DropDownDiv.repositionForWindowResize();
+          clampDropDownInWorkspace();
         }
       });
       resolutionButtons.push({ steps: option.steps, btn });
@@ -639,6 +641,7 @@ export class FieldMiniPiano
       renderKeyboard();
       if (Blockly.DropDownDiv.isVisible()) {
         Blockly.DropDownDiv.repositionForWindowResize();
+        clampDropDownInWorkspace();
       }
     });
 
@@ -661,6 +664,7 @@ export class FieldMiniPiano
         this.openSlotButtons = null;
       },
     );
+    clampDropDownInWorkspace();
   }
 
   override dispose(): void {

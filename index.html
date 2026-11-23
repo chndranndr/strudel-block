@@ -87,6 +87,24 @@
           Share
         </button>
         <button
+          id="btn-export-wav"
+          type="button"
+          class="btn-toolbar btn-export"
+          aria-pressed="false"
+          title="Record 2 loops and download as a WAV audio file"
+        >
+          Save WAV
+        </button>
+        <button
+          id="btn-missions"
+          type="button"
+          class="btn-toolbar btn-missions"
+          aria-expanded="false"
+          aria-controls="missions-drawer"
+        >
+          Missions <span id="missions-badge" class="missions-badge">0/6</span>
+        </button>
+        <button
           id="btn-code-drawer"
           type="button"
           class="btn-toolbar btn-code"
@@ -140,7 +158,32 @@
             1 symbol = 1 step (~ rest, _ hold)
           </div>
         </aside>
+
+        <aside
+          id="missions-drawer"
+          class="code-drawer missions-drawer"
+          aria-label="Guided music missions"
+          hidden
+        >
+          <div class="code-drawer-header">
+            <span class="code-drawer-title">Guided Missions</span>
+            <div class="code-drawer-actions">
+              <button id="btn-missions-reset" type="button" class="btn-drawer">
+                Reset
+              </button>
+              <button id="btn-close-missions" type="button" class="btn-drawer">
+                Close
+              </button>
+            </div>
+          </div>
+          <ul id="missions-list" class="missions-list"></ul>
+          <div class="code-drawer-footer">
+            Snap blocks inside When Play Pressed to earn badges!
+          </div>
+        </aside>
       </main>
+
+      <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
 
       <div
         id="sync-popover"

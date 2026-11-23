@@ -2,10 +2,11 @@
 
 ## Audio & ear safety
 
-1. **Mandatory Master Safety Bus (`src/audio/engine.ts`)**:
+1. **Mandatory Master Safety Bus (`src/audio/engine.ts`, `src/audio/recorder.ts`)**:
    - `createMasterSafetyBus(ctx)` chains `DynamicsCompressorNode` (`threshold: -6 dB`, `knee: 6 dB`, `ratio: 16:1`, `attack: 0.002s`, `release: 0.15s`) into a ceiling `GainNode` (`gain: 0.8`) before `ctx.destination`.
    - `wireSuperdoughToSafetyBus()` reroutes Strudel/Superdough's `output.destinationGain` into `safetyBus.input` and wraps `output.initializeAudio()` so internal resets cannot bypass the limiter.
-   - `scheduleMetronomeClick()` also connects directly into `safetyBus.input`.
+   - `scheduleMetronomeClick()` and `scheduleCelebrationChime()` also connect directly into `safetyBus.input`.
+   - `AudioClipRecorder` taps post-limiter `safetyBus.masterGain` completely client-side so exported `.wav` clips preserve ear-safety limiting.
    - Enforced mechanically by `scripts/check-invariants.mjs` (`threshold <= -3`, `ratio >= 10`, `masterGain <= 0.85`).
 2. **Autoplay Unlock**:
    - `unlockAudioContextSync()` creates and resumes `AudioContext` synchronously inside Play button and pad-tap gesture handlers (`ADR-05` / Risk Table in `prd.md`).
@@ -27,8 +28,8 @@
 Because this is a COPPA-aligned offline static SPA, telemetry stays 100% local in memory and DOM with zero network transmission:
 
 - **Structured logs**: bounded ring buffer (`maxLogs = 200`) with `{ seq, ts, level, component, event, data? }`; `warn` and `error` mirror through a single `consoleSink`. Raw `console.*` calls elsewhere in production `src/` are rejected by `scripts/check-invariants.mjs`.
-- **Metrics**: `bootstrapMs`, `compileCount`, `compileErrorCount`, `lastCompileMs`, `presetLoadCount`, `shareCount`, `playbackStartCount`, `playbackStopCount`, `auditionCount`, `auditionErrorCount`, `blockCount`, and `connectedRootCount`.
-- **Spans**: bounded ring buffer (`maxTraces = 100`) timing `studio.bootstrap`, `song.apply_state`, `pattern.compile`, `song.share`, `transport.play`, `transport.stop`, and `audio.audition`.
+- **Metrics**: `bootstrapMs`, `compileCount`, `compileErrorCount`, `lastCompileMs`, `presetLoadCount`, `shareCount`, `missionCompleteCount`, `audioExportCount`, `audioExportErrorCount`, `playbackStartCount`, `playbackStopCount`, `auditionCount`, `auditionErrorCount`, `blockCount`, and `connectedRootCount`.
+- **Spans**: bounded ring buffer (`maxTraces = 100`) timing `studio.bootstrap`, `song.apply_state`, `pattern.compile`, `song.share`, `transport.play`, `transport.stop`, `audio.audition`, and `audio.export_wav`.
 - **Machine-readable health signal**:
   - `document.documentElement.dataset.studioHealth` (`"booting" | "ready" | "degraded"`)
   - `<script id="studio-health" type="application/json">` in `<head>`

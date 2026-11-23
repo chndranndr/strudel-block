@@ -663,6 +663,7 @@ export class FieldDrumGrid
         renderMatrix();
         if (Blockly.DropDownDiv.isVisible()) {
           Blockly.DropDownDiv.repositionForWindowResize();
+          clampDropDownInWorkspace();
         }
       });
       resolutionButtons.push({ steps: option.steps, btn });
@@ -710,6 +711,7 @@ export class FieldDrumGrid
         this.openPadButtons = null;
       },
     );
+    clampDropDownInWorkspace();
   }
 
   override dispose(): void {
@@ -894,4 +896,40 @@ export function registerFieldDrumGrid(): void {
   }
   Blockly.fieldRegistry.register(DRUM_GRID_FIELD_TYPE, FieldDrumGrid);
   drumGridRegistered = true;
+}
+
+/**
+ * Ensures an open Blockly DropDownDiv never extends above `#blockly-container`
+ * (for example under a multi-row toolbar) when Blockly's fallback positions it at viewport top.
+ */
+export function clampDropDownInWorkspace(padding = 8): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const contentDiv = Blockly.DropDownDiv.getContentDiv();
+  const dropDownDiv = contentDiv?.parentElement;
+  if (!dropDownDiv) {
+    return;
+  }
+  const boundsEl = document.getElementById('blockly-container') ?? dropDownDiv.parentElement;
+  if (!boundsEl) {
+    return;
+  }
+
+  const ddRect = dropDownDiv.getBoundingClientRect();
+  const minTop = boundsEl.getBoundingClientRect().top + padding;
+  if (ddRect.top >= minTop) {
+    return;
+  }
+
+  const parsedTop = Number.parseFloat(dropDownDiv.style.top);
+  const baseTop = Number.isFinite(parsedTop) ? parsedTop : 0;
+  dropDownDiv.style.top = `${Math.round(baseTop + (minTop - ddRect.top))}px`;
+
+  const arrow = dropDownDiv.querySelector('.blocklyDropDownArrow') as {
+    style?: { display?: string };
+  } | null;
+  if (arrow?.style) {
+    arrow.style.display = 'none';
+  }
 }

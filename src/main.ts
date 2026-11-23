@@ -9,6 +9,11 @@ import {
   METRONOME_PLAYHEAD_ID,
 } from './audio/engine.ts';
 import { setActivePlayheadBus } from './audio/playhead-bus.ts';
+import {
+  AudioClipRecorder,
+  DEFAULT_EXPORT_LOOPS,
+  type RecordedAudioClip,
+} from './audio/recorder.ts';
 import { setAuditionHandler } from './audio/samples.ts';
 import { formatWorkspaceCode } from './compiler/ast-to-code.ts';
 import {
@@ -22,6 +27,7 @@ import {
   STUDIO_TOOLBOX,
   registerStudioBlocks,
 } from './workspace/blocks.ts';
+import { evaluateMissions } from './workspace/missions.ts';
 import { SONG_PRESETS, getPresetById } from './workspace/presets.ts';
 import {
   WorkspaceAutosaver,
@@ -29,10 +35,13 @@ import {
   captureWorkspaceSongState,
   clampLatencyOffsetMs,
   clampStudioBpm,
+  clearCompletedMissionIds,
   decodeSongFromHash,
   encodeSongToHash,
+  loadCompletedMissionIds,
   loadLatencyOffsetMs,
   loadSongFromLocalStorage,
+  saveCompletedMissionIds,
   saveLatencyOffsetMs,
 } from './workspace/storage.ts';
 import { pastelZelosTheme } from './workspace/theme.ts';
@@ -105,6 +114,14 @@ function bootstrap(): void {
   const redoButton = getRequiredElement<HTMLButtonElement>('btn-redo');
   const presetSelect = getRequiredElement<HTMLSelectElement>('preset-select');
   const shareButton = getRequiredElement<HTMLButtonElement>('btn-share');
+  const exportWavButton = getRequiredElement<HTMLButtonElement>('btn-export-wav');
+  const missionsButton = getRequiredElement<HTMLButtonElement>('btn-missions');
+  const missionsBadge = getRequiredElement<HTMLSpanElement>('missions-badge');
+  const missionsDrawer = getRequiredElement<HTMLElement>('missions-drawer');
+  const missionsList = getRequiredElement<HTMLUListElement>('missions-list');
+  const missionsResetButton = getRequiredElement<HTMLButtonElement>('btn-missions-reset');
+  const closeMissionsButton = getRequiredElement<HTMLButtonElement>('btn-close-missions');
+  const confettiLayer = getRequiredElement<HTMLDivElement>('confetti-layer');
   const codeDrawerButton = getRequiredElement<HTMLButtonElement>('btn-code-drawer');
   const codeDrawer = getRequiredElement<HTMLElement>('code-drawer');
   const codeOutput = getRequiredElement<HTMLElement>('code-drawer-output');
@@ -226,6 +243,128 @@ function bootstrap(): void {
   let cleanPresetSnapshotJson: string | null = null;
   let isApplyingProgrammaticState = false;
 
+  const completedMissionIds = loadCompletedMissionIds();
+  const clipRecorder = new AudioClipRecorder();
+  let exportAutoStartedPlayback = false;
+  let isStartingExport = false;
+
+  const CONFETTI_COLORS = [
+    '#FF7B7B',
+    '#FFB84D',
+    '#FFCA3A',
+    '#50B87A',
+    '#4DC0B5',
+    '#7E57C2',
+  ] as const;
+
+  const triggerConfettiBurst = () => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    const pieces: HTMLSpanElement[] = [];
+    for (let i = 0; i < 24; i++) {
+      const piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${8 + Math.random() * 84}%`;
+      piece.style.backgroundColor = CONFETTI_COLORS[i % CONFETTI_COLORS.length]!;
+      piece.style.animationDelay = `${Math.round(Math.random() * 180)}ms`;
+      piece.style.setProperty('--drift-x', `${Math.round((Math.random() - 0.5) * 140)}px`);
+      fragment.appendChild(piece);
+      pieces.push(piece);
+    }
+    confettiLayer.appendChild(fragment);
+    setTimeout(() => {
+      for (const piece of pieces) {
+        piece.remove();
+      }
+    }, 1500);
+  };
+
+  const evaluateAndSyncMissions = (celebrateNew: boolean) => {
+    const statuses = evaluateMissions(workspace, completedMissionIds);
+    const newlyCompleted: typeof statuses = [];
+
+    if (celebrateNew) {
+      for (const status of statuses) {
+        if (status.matchedNow && !completedMissionIds.has(status.definition.id)) {
+          completedMissionIds.add(status.definition.id);
+          newlyCompleted.push(status);
+        }
+      }
+      if (newlyCompleted.length > 0) {
+        saveCompletedMissionIds(completedMissionIds);
+        for (const item of newlyCompleted) {
+          telemetry.incrementMetric('missionCompleteCount');
+          telemetry.info('workspace', 'mission.completed', {
+            missionId: item.definition.id,
+          });
+        }
+        triggerConfettiBurst();
+        engine.playCelebrationChime();
+        const headline =
+          newlyCompleted.length === 1
+            ? `Mission complete: ${newlyCompleted[0]!.definition.title}!`
+            : `${newlyCompleted.length} missions completed!`;
+        showToast(headline);
+      }
+    }
+
+    const doneCount = statuses.filter(
+      (s) => s.completed || completedMissionIds.has(s.definition.id),
+    ).length;
+    missionsBadge.textContent = `${doneCount}/${statuses.length}`;
+
+    const listFragment = document.createDocumentFragment();
+    for (const status of statuses) {
+      const isDone = status.completed || completedMissionIds.has(status.definition.id);
+      const li = document.createElement('li');
+      li.className = isDone ? 'mission-card is-complete' : 'mission-card';
+      li.dataset.missionId = status.definition.id;
+
+      const badge = document.createElement('span');
+      badge.className = 'mission-badge';
+      badge.textContent = isDone ? '⭐' : status.definition.badge;
+      badge.setAttribute('aria-hidden', 'true');
+
+      const copy = document.createElement('div');
+      copy.className = 'mission-copy';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'mission-title-row';
+
+      const titleEl = document.createElement('span');
+      titleEl.className = 'mission-title';
+      titleEl.textContent = status.definition.title;
+      titleRow.appendChild(titleEl);
+
+      if (isDone) {
+        const doneTag = document.createElement('span');
+        doneTag.className = 'mission-check';
+        doneTag.textContent = status.matchedNow ? 'Active' : 'Done';
+        titleRow.appendChild(doneTag);
+      }
+
+      const goalEl = document.createElement('p');
+      goalEl.className = 'mission-goal';
+      goalEl.textContent = status.definition.goal;
+
+      const hintEl = document.createElement('p');
+      hintEl.className = 'mission-hint';
+      hintEl.textContent = status.definition.hint;
+
+      copy.append(titleRow, goalEl, hintEl);
+      li.append(badge, copy);
+      listFragment.appendChild(li);
+    }
+    missionsList.replaceChildren(listFragment);
+  };
+
   const getWorkspaceCounts = () => {
     const blocks = workspace.getAllBlocks(false);
     const connectedRootCount = workspace
@@ -301,6 +440,7 @@ function bootstrap(): void {
       });
       void engine.setPattern(pattern);
       refreshCodeDrawer();
+      evaluateAndSyncMissions(!isApplyingProgrammaticState);
     },
     {
       compileFn: (ws) => {
@@ -337,13 +477,19 @@ function bootstrap(): void {
         isApplyingProgrammaticState = true;
         try {
           setTempoUiAndEngine(bpm);
-          Blockly.serialization.workspaces.load(workspaceState, workspace);
+          Blockly.Events.disable();
+          try {
+            Blockly.serialization.workspaces.load(workspaceState, workspace);
+          } finally {
+            Blockly.Events.enable();
+          }
           workspace.clearUndo();
           updateUndoRedoButtons();
 
           const pattern = compiler.compileNow();
           void engine.setPattern(pattern);
           refreshCodeDrawer();
+          evaluateAndSyncMissions(false);
 
           activePresetId = options.presetId ?? null;
           presetSelect.value = activePresetId ?? '';
@@ -427,8 +573,57 @@ function bootstrap(): void {
     showToast('Loaded shared song!');
   });
 
+  const downloadRecordedClip = (clip: RecordedAudioClip) => {
+    const url = URL.createObjectURL(clip.blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = clip.filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const resetExportButton = () => {
+    exportWavButton.textContent = 'Save WAV';
+    exportWavButton.classList.remove('is-recording');
+    exportWavButton.setAttribute('aria-pressed', 'false');
+  };
+
+  const finishWavExport = (clip: RecordedAudioClip, autoStarted: boolean) => {
+    exportAutoStartedPlayback = false;
+    resetExportButton();
+    downloadRecordedClip(clip);
+    telemetry.recordSpan('audio.export_wav', Math.round(clip.durationSeconds * 1000), 'ok', {
+      attrs: {
+        bpm: currentBpm,
+        sampleRate: clip.sampleRate,
+        frames: clip.frameCount,
+        bytes: clip.blob.size,
+      },
+    });
+    telemetry.incrementMetric('audioExportCount');
+    telemetry.info('audio', 'export_wav.completed', {
+      filename: clip.filename,
+      bytes: clip.blob.size,
+      frames: clip.frameCount,
+    });
+    if (autoStarted && engine.isPlaying()) {
+      engine.stop();
+    }
+    showToast(`Saved ${clip.filename}!`);
+  };
+
   const togglePlayback = () => {
     if (engine.isPlaying()) {
+      if (clipRecorder.isRecording()) {
+        try {
+          const clip = clipRecorder.stop();
+          finishWavExport(clip, false);
+        } catch {
+          resetExportButton();
+        }
+      }
       telemetry.traceSync('transport.stop', () => {
         engine.stop();
       });
@@ -543,11 +738,29 @@ function bootstrap(): void {
   });
 
   const setCodeDrawerOpen = (open: boolean) => {
+    if (open && !missionsDrawer.hidden) {
+      setMissionsDrawerOpen(false);
+    }
     codeDrawer.hidden = !open;
     codeDrawerButton.classList.toggle('is-active', open);
     codeDrawerButton.setAttribute('aria-expanded', String(open));
     if (open) {
       refreshCodeDrawer();
+    }
+    resizeWorkspace();
+  };
+
+  const setMissionsDrawerOpen = (open: boolean) => {
+    if (open && !codeDrawer.hidden) {
+      codeDrawer.hidden = true;
+      codeDrawerButton.classList.remove('is-active');
+      codeDrawerButton.setAttribute('aria-expanded', 'false');
+    }
+    missionsDrawer.hidden = !open;
+    missionsButton.classList.toggle('is-active', open);
+    missionsButton.setAttribute('aria-expanded', String(open));
+    if (open) {
+      evaluateAndSyncMissions(false);
     }
     resizeWorkspace();
   };
@@ -558,6 +771,74 @@ function bootstrap(): void {
 
   closeCodeButton.addEventListener('click', () => {
     setCodeDrawerOpen(false);
+  });
+
+  missionsButton.addEventListener('click', () => {
+    setMissionsDrawerOpen(Boolean(missionsDrawer.hidden));
+  });
+
+  closeMissionsButton.addEventListener('click', () => {
+    setMissionsDrawerOpen(false);
+  });
+
+  missionsResetButton.addEventListener('click', () => {
+    completedMissionIds.clear();
+    clearCompletedMissionIds();
+    evaluateAndSyncMissions(false);
+    showToast('Mission progress reset.');
+  });
+
+  exportWavButton.addEventListener('click', () => {
+    if (clipRecorder.isRecording()) {
+      const clip = clipRecorder.stop();
+      finishWavExport(clip, exportAutoStartedPlayback);
+      return;
+    }
+    if (isStartingExport) {
+      return;
+    }
+    isStartingExport = true;
+    const autoStarted = !engine.isPlaying();
+    exportAutoStartedPlayback = autoStarted;
+
+    void (async () => {
+      try {
+        if (autoStarted) {
+          await engine.start(compiler.compileNow());
+        } else {
+          await engine.ensureInitialized();
+        }
+        const ctx = engine.getAudioContext();
+        const safetyBus = engine.getSafetyBus();
+        if (!ctx || !safetyBus) {
+          throw new Error('Audio engine failed to initialize');
+        }
+        await clipRecorder.start({
+          ctx,
+          safetyBus,
+          bpm: currentBpm,
+          loops: DEFAULT_EXPORT_LOOPS,
+          onAutoComplete: (clip) => finishWavExport(clip, autoStarted),
+        });
+        exportWavButton.textContent = 'Recording...';
+        exportWavButton.classList.add('is-recording');
+        exportWavButton.setAttribute('aria-pressed', 'true');
+      } catch (error: unknown) {
+        clipRecorder.cancel();
+        resetExportButton();
+        if (autoStarted && engine.isPlaying()) {
+          engine.stop();
+        }
+        exportAutoStartedPlayback = false;
+        const message = error instanceof Error ? error.message : String(error);
+        telemetry.incrementMetric('audioExportErrorCount');
+        telemetry.recordSpan('audio.export_wav', 0, 'error', { attrs: { error: message } });
+        telemetry.error('audio', 'export_wav.failed', { message });
+        showToast('Could not record audio clip.');
+      } finally {
+        isStartingExport = false;
+      }
+    })();
   });
 
   copyCodeButton.addEventListener('click', () => {

@@ -6,8 +6,10 @@ import {
   shouldRecompileForEvent,
 } from '../compiler/ast-to-pattern.ts';
 import { CORE_BLOCK_TYPES } from './blocks.ts';
+import { VALID_MISSION_IDS, type MissionId } from './missions.ts';
 
 export const STORAGE_KEY = 'strudel-block-studio:workspace:v1';
+export const MISSIONS_STORAGE_KEY = 'strudel-block-studio:missions:v1';
 export const LATENCY_OFFSET_STORAGE_KEY = 'strudel-block-studio:latency-offset-ms:v1';
 export const MIN_LATENCY_OFFSET_MS = -50;
 export const MAX_LATENCY_OFFSET_MS = 250;
@@ -315,6 +317,69 @@ export function loadLatencyOffsetMs(storage?: StorageLike): number {
     return Number.isFinite(parsed) ? clampLatencyOffsetMs(parsed) : 0;
   } catch {
     return 0;
+  }
+}
+
+export function loadCompletedMissionIds(storage?: StorageLike): Set<MissionId> {
+  const target = resolveDefaultStorage(storage);
+  if (!target) {
+    return new Set();
+  }
+  try {
+    const raw = target.getItem(MISSIONS_STORAGE_KEY);
+    if (!raw) {
+      return new Set();
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return new Set();
+    }
+    const result = new Set<MissionId>();
+    for (const entry of parsed) {
+      if (typeof entry === 'string' && VALID_MISSION_IDS.has(entry as MissionId)) {
+        result.add(entry as MissionId);
+      }
+    }
+    return result;
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveCompletedMissionIds(
+  ids: Iterable<string>,
+  storage?: StorageLike,
+): boolean {
+  const target = resolveDefaultStorage(storage);
+  if (!target) {
+    return false;
+  }
+  const filtered: MissionId[] = [];
+  const seen = new Set<MissionId>();
+  for (const id of ids) {
+    if (VALID_MISSION_IDS.has(id as MissionId) && !seen.has(id as MissionId)) {
+      const validId = id as MissionId;
+      seen.add(validId);
+      filtered.push(validId);
+    }
+  }
+  try {
+    target.setItem(MISSIONS_STORAGE_KEY, JSON.stringify(filtered));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearCompletedMissionIds(storage?: StorageLike): void {
+  const target = resolveDefaultStorage(storage);
+  if (!target) {
+    return;
+  }
+  try {
+    target.removeItem?.(MISSIONS_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors in locked-down browsers
   }
 }
 
