@@ -1,0 +1,55 @@
+name: Weekly Maintenance Drift Report
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run repository doctor diagnostics
+        run: npm run doctor
+
+      - name: Generate read-only gc drift report
+        run: |
+          npm run gc > gc-report.json
+          node -e '
+            const fs = require("fs");
+            const report = JSON.parse(fs.readFileSync("gc-report.json", "utf8"));
+            const lines = [
+              "## Weekly Maintenance & Drift Report",
+              "",
+              "- Mode: `" + report.mode + "`",
+              "- Workspace cleanup candidates: " + report.workspace_cleanup.length,
+              "- Entropy control findings: " + report.entropy_control.length,
+              "",
+              "### Entropy Control Findings",
+              ...report.entropy_control.map((f) => "- **" + f.kind + "** (`" + f.target + "`): " + f.evidence),
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
+      - name: Upload gc drift report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gc-drift-report
+          path: gc-report.json
+          retention-days: 30

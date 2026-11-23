@@ -1,0 +1,411 @@
+/* Touch-friendly pastel styles for DropDownDiv custom field editors */
+
+body .blocklyDropDownDiv {
+  border-radius: 16px;
+  border-width: 2px;
+  box-shadow: 0 12px 32px rgba(45, 42, 50, 0.16);
+  outline: none;
+}
+
+body .blocklyDropDownDiv:focus {
+  box-shadow: 0 12px 32px rgba(45, 42, 50, 0.22);
+}
+
+body .blocklyDropDownContent {
+  max-height: min(80vh, 620px);
+  overflow-y: auto;
+  overflow-x: visible;
+}
+
+.dropdown-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.dropdown-editor-title-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dropdown-editor-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #2d2a32;
+}
+
+.dropdown-editor-subtitle {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #6b6574;
+}
+
+.resolution-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: #f3efe8;
+  border: 1.5px solid #dcd4c7;
+}
+
+.resolution-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  background-color: transparent;
+  color: #4f4959;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.1s ease, color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.resolution-btn:hover {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+.resolution-btn.is-selected {
+  background-color: #50b87a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(80, 184, 122, 0.28);
+}
+
+.dropdown-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.dropdown-btn {
+  min-height: 44px;
+  min-width: 72px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.dropdown-btn:active {
+  transform: translateY(1px);
+}
+
+.dropdown-btn-secondary {
+  background-color: #f3efe8;
+  border-color: #dcd4c7;
+  color: #3c3744;
+}
+
+.dropdown-btn-secondary:hover {
+  filter: brightness(0.97);
+}
+
+.dropdown-btn-primary {
+  background-color: #50b87a;
+  color: #ffffff;
+}
+
+.dropdown-btn-primary:hover {
+  filter: brightness(0.95);
+}
+
+/* FieldDrumGrid editor */
+
+.drum-grid-editor {
+  padding: 12px 14px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  user-select: none;
+  touch-action: none;
+}
+
+.drum-grid-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drum-ruler-row,
+.drum-grid-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.drum-row-label {
+  width: 68px;
+  flex: 0 0 68px;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #2d2a32;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drum-ruler-spacer::before {
+  content: none;
+}
+
+.drum-row-label::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--row-color, #7ec8e3);
+  flex: 0 0 auto;
+}
+
+.drum-row-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drum-beat-group,
+.piano-beat-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-ruler-cell {
+  width: 44px;
+  min-width: 44px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #8c8596;
+  user-select: none;
+}
+
+.step-ruler-cell.is-downbeat {
+  font-weight: 900;
+  color: #3c3744;
+}
+
+.drum-pad {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 2px solid #dcd4c7;
+  background-color: #f6f2ea;
+  cursor: pointer;
+  padding: 0;
+  touch-action: none;
+  transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.drum-beat-group.is-alt-beat .drum-pad:not(.is-active) {
+  background-color: #efebe3;
+  border-color: #d3cbbe;
+}
+
+.drum-pad:hover {
+  border-color: #b9ae9e;
+}
+
+.drum-pad.is-active {
+  background-color: var(--row-color, #7ec8e3);
+  border-color: rgba(45, 42, 50, 0.22);
+  box-shadow: 0 2px 6px rgba(45, 42, 50, 0.15);
+  transform: scale(1.02);
+}
+
+.drum-pad.is-playing-step {
+  box-shadow: 0 0 0 3px #7e57c2, 0 2px 10px rgba(126, 87, 194, 0.35);
+  border-color: #7e57c2;
+}
+
+.drum-pad.is-active.is-playing-step {
+  box-shadow: 0 0 0 3px #ffd166, 0 0 12px rgba(126, 87, 194, 0.45);
+  transform: scale(1.06);
+}
+
+.drum-grid-editor.is-sixteenth .drum-row-steps {
+  gap: 10px;
+}
+
+.drum-grid-editor.is-sixteenth .drum-beat-group {
+  gap: 4px;
+}
+
+.drum-grid-editor.is-sixteenth .drum-pad,
+.drum-grid-editor.is-sixteenth .step-ruler-cell {
+  width: 34px;
+  min-width: 34px;
+}
+
+.drum-grid-editor.is-sixteenth .drum-pad {
+  border-radius: 8px;
+}
+
+/* FieldMiniPiano editor */
+
+.mini-piano-editor {
+  padding: 12px 14px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  user-select: none;
+}
+
+.piano-slots-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.piano-ruler-row,
+.piano-slots-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.piano-slot-btn {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 2px solid rgba(45, 42, 50, 0.16);
+  background-color: var(--slot-color, #ece7df);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.piano-beat-group.is-alt-beat .piano-slot-btn.is-rest {
+  background-color: #e6e1d7;
+}
+
+.mini-piano-editor.is-sixteenth .piano-slots-row,
+.mini-piano-editor.is-sixteenth .piano-ruler-row {
+  gap: 10px;
+}
+
+.mini-piano-editor.is-sixteenth .piano-beat-group {
+  gap: 4px;
+}
+
+.mini-piano-editor.is-sixteenth .piano-slot-btn,
+.mini-piano-editor.is-sixteenth .step-ruler-cell {
+  width: 36px;
+  min-width: 36px;
+}
+
+.mini-piano-editor.is-sixteenth .piano-slot-btn {
+  padding: 0 2px;
+  font-size: 0.72rem;
+  border-radius: 8px;
+}
+
+.piano-slot-btn.is-rest {
+  color: #6b6574;
+  text-shadow: none;
+}
+
+.piano-slot-btn.is-hold {
+  opacity: 0.78;
+  border-style: dashed;
+}
+
+.piano-slot-btn.is-hold.is-rest {
+  opacity: 1;
+}
+
+.piano-slot-btn.is-cursor {
+  border-color: #2d2a32;
+  box-shadow: 0 0 0 3px rgba(126, 87, 194, 0.35);
+  transform: translateY(-2px);
+}
+
+.piano-slot-btn.is-playing-step {
+  box-shadow: 0 0 0 3px #ffd166, 0 0 12px rgba(255, 209, 102, 0.65);
+  border-color: #7e57c2;
+}
+
+.piano-slot-btn.is-cursor.is-playing-step {
+  box-shadow: 0 0 0 3px #ffd166, 0 0 0 6px rgba(126, 87, 194, 0.38);
+}
+
+.piano-keys-host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.piano-pentatonic-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.piano-chromatic-sharps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.piano-chromatic-naturals {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.piano-key {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 58px;
+  border-radius: 12px;
+  border: 2px solid rgba(45, 42, 50, 0.16);
+  background-color: var(--key-color, #7ec8e3);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12);
+  transition: transform 0.08s ease;
+}
+
+.piano-key:active {
+  transform: translateY(2px);
+}
+
+.piano-key-sharp {
+  flex: 0 1 56px;
+  min-height: 44px;
+  font-size: 0.82rem;
+  filter: saturate(0.9) brightness(0.88);
+}

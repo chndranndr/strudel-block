@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fbf8f3" />
+    <meta
+      name="description"
+      content="Strudel Block Studio — playful visual block coding music studio for kids."
+    />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Strudel Block Studio</title>
+  </head>
+  <body>
+    <div class="studio-app">
+      <header class="studio-toolbar">
+        <div class="studio-brand">
+          <span>Strudel Block Studio</span>
+          <span class="studio-phase-tag">Music Maker</span>
+        </div>
+
+        <button
+          id="btn-play-stop"
+          type="button"
+          class="btn-transport"
+          aria-pressed="false"
+        >
+          Play
+        </button>
+
+        <label class="tempo-control" for="tempo-slider">
+          <span class="tempo-icon" aria-hidden="true">&#x1F422;</span>
+          <input
+            id="tempo-slider"
+            class="tempo-slider"
+            type="range"
+            min="60"
+            max="150"
+            step="1"
+            value="120"
+            aria-label="Tempo BPM"
+          />
+          <span class="tempo-icon" aria-hidden="true">&#x1F407;</span>
+          <span id="tempo-readout" class="tempo-readout">120 BPM</span>
+        </label>
+
+        <button
+          id="btn-metronome"
+          type="button"
+          class="btn-toolbar btn-metronome"
+          aria-pressed="false"
+          title="Toggle 4-beat metronome click"
+        >
+          <span class="metronome-label">Metronome</span>
+          <span class="metronome-beats" aria-hidden="true">
+            <span class="metronome-dot" data-beat="0"></span>
+            <span class="metronome-dot" data-beat="1"></span>
+            <span class="metronome-dot" data-beat="2"></span>
+            <span class="metronome-dot" data-beat="3"></span>
+          </span>
+        </button>
+
+        <button id="btn-undo" type="button" class="btn-toolbar" disabled>
+          Undo
+        </button>
+        <button id="btn-redo" type="button" class="btn-toolbar" disabled>
+          Redo
+        </button>
+
+        <select id="preset-select" class="preset-select" aria-label="Starter songs">
+          <option value="">Starter Songs...</option>
+        </select>
+
+        <button id="btn-share" type="button" class="btn-toolbar btn-share">
+          Share
+        </button>
+        <button
+          id="btn-code-drawer"
+          type="button"
+          class="btn-toolbar btn-code"
+          aria-expanded="false"
+          aria-controls="code-drawer"
+        >
+          Peek at Code
+        </button>
+
+        <div class="studio-status">
+          <span id="audio-status" class="status-badge">
+            Audio: uninitialized | Limiter -6dB / 0.8
+          </span>
+          <div id="step-meter" class="step-meter" aria-label="Pattern step ticks">
+            <span class="step-dot" data-step="0"></span>
+            <span class="step-dot" data-step="1"></span>
+            <span class="step-dot" data-step="2"></span>
+            <span class="step-dot" data-step="3"></span>
+            <span class="step-dot" data-step="4"></span>
+            <span class="step-dot" data-step="5"></span>
+            <span class="step-dot" data-step="6"></span>
+            <span class="step-dot" data-step="7"></span>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-host">
+        <div class="blockly-stage">
+          <div id="blockly-container"></div>
+        </div>
+
+        <aside
+          id="code-drawer"
+          class="code-drawer"
+          aria-label="Generated Strudel code"
+          hidden
+        >
+          <div class="code-drawer-header">
+            <span class="code-drawer-title">Peek at Code</span>
+            <div class="code-drawer-actions">
+              <button id="btn-copy-code" type="button" class="btn-drawer">
+                Copy
+              </button>
+              <button id="btn-close-code" type="button" class="btn-drawer">
+                Close
+              </button>
+            </div>
+          </div>
+          <pre class="code-drawer-pre"><code id="code-drawer-output"></code></pre>
+          <div class="code-drawer-footer">
+            1 symbol = 1 step (~ rest, _ hold)
+          </div>
+        </aside>
+      </main>
+
+      <div
+        id="studio-toast"
+        class="studio-toast"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

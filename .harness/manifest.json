@@ -1,0 +1,175 @@
+{
+  "schema_version": 2,
+  "profile": "full",
+  "project": {
+    "kind": "web-app",
+    "stacks": ["blockly", "node", "strudel", "typescript", "vite"]
+  },
+  "capabilities": {
+    "agent_workflow": {
+      "status": "implemented",
+      "artifacts": ["AGENTS.md", "docs/index.md"],
+      "verify": ["inspect: agent workflow is discoverable", "npm run doctor"]
+    },
+    "application_scaffold": {
+      "status": "implemented",
+      "artifacts": ["index.html", "package.json", "src/main.ts", "tsconfig.json", "vite.config.ts"],
+      "verify": ["npm run check", "npm test"]
+    },
+    "architecture_boundaries": {
+      "status": "implemented",
+      "artifacts": ["docs/architecture.md", "scripts/check-architecture.mjs"],
+      "verify": ["npm run check"]
+    },
+    "ci": {
+      "status": "partial",
+      "artifacts": [".github/workflows/ci.yml", ".github/workflows/maintenance.yml"],
+      "verify": ["npm run check"]
+    },
+    "domain_invariants": {
+      "status": "implemented",
+      "artifacts": [
+        "public/samples/manifest.json",
+        "scripts/check-invariants.mjs",
+        "src/audio/engine.ts",
+        "src/compiler/ast-to-pattern.ts",
+        "src/workspace/blocks.ts"
+      ],
+      "verify": ["npm run check", "npm run eval"]
+    },
+    "entropy_control": {
+      "status": "implemented",
+      "artifacts": ["docs/quality.md", "scripts/gc.mjs"],
+      "verify": ["npm run gc", "inspect: findings have evidence and remediation"]
+    },
+    "evaluation": {
+      "status": "implemented",
+      "artifacts": ["docs/quality.md", "scripts/eval-journeys.mjs"],
+      "verify": ["npm run eval"]
+    },
+    "execution_planning": {
+      "status": "implemented",
+      "artifacts": ["docs/review-and-planning.md"],
+      "verify": ["inspect: links resolve", "npm run check"]
+    },
+    "interactive_legibility": {
+      "status": "implemented",
+      "artifacts": ["scripts/browser-legibility.mjs", "src/telemetry/studio-telemetry.ts"],
+      "verify": ["npm run eval", "inspect: adapter exposes the critical surface"]
+    },
+    "knowledge_base": {
+      "status": "implemented",
+      "artifacts": [
+        "AGENTS.md",
+        "docs/architecture.md",
+        "docs/index.md",
+        "docs/quality.md",
+        "docs/reliability-security.md",
+        "docs/review-and-planning.md",
+        "prd.md"
+      ],
+      "verify": ["npm run check", "inspect: links resolve"]
+    },
+    "observability": {
+      "status": "implemented",
+      "artifacts": [
+        "docs/reliability-security.md",
+        "src/main.ts",
+        "src/telemetry/studio-telemetry.test.ts",
+        "src/telemetry/studio-telemetry.ts"
+      ],
+      "verify": ["npm test", "npm run eval"]
+    },
+    "quality_checks": {
+      "status": "implemented",
+      "artifacts": [
+        "package.json",
+        "scripts/check-docs.mjs",
+        "scripts/check-format.mjs",
+        "scripts/run-checks.mjs",
+        "scripts/verify-guardrails.mjs"
+      ],
+      "verify": ["npm run format:check", "npm run check", "npm test"]
+    },
+    "repository_commands": {
+      "status": "implemented",
+      "artifacts": [
+        "AGENTS.md",
+        "package.json",
+        "scripts/doctor.mjs",
+        "scripts/gc.mjs",
+        "scripts/run-checks.mjs"
+      ],
+      "verify": ["npm run doctor", "npm run gc", "npm run check"]
+    },
+    "review_loop": {
+      "status": "implemented",
+      "artifacts": ["AGENTS.md", "docs/review-and-planning.md"],
+      "verify": ["inspect: links resolve"]
+    },
+    "taste_invariants": {
+      "status": "implemented",
+      "artifacts": [
+        "scripts/check-invariants.mjs",
+        "src/styles/dropdown-editors.css",
+        "src/styles/theme.css"
+      ],
+      "verify": ["npm run check"]
+    },
+    "workspace_cleanup": {
+      "status": "implemented",
+      "artifacts": [".gitignore", "scripts/gc.mjs"],
+      "verify": ["npm run gc", "inspect: generated paths have regeneration evidence"]
+    },
+    "workspace_isolation": {
+      "status": "implemented",
+      "artifacts": [".gitignore", "scripts/workspace-session.mjs"],
+      "verify": ["npm run eval"]
+    }
+  },
+  "managed_artifacts": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/maintenance.yml",
+    ".gitignore",
+    ".harness/manifest.json",
+    "AGENTS.md",
+    "docs/architecture.md",
+    "docs/index.md",
+    "docs/quality.md",
+    "docs/reliability-security.md",
+    "docs/review-and-planning.md",
+    "package.json",
+    "scripts/browser-legibility.mjs",
+    "scripts/check-architecture.mjs",
+    "scripts/check-docs.mjs",
+    "scripts/check-format.mjs",
+    "scripts/check-invariants.mjs",
+    "scripts/doctor.mjs",
+    "scripts/eval-journeys.mjs",
+    "scripts/gc.mjs",
+    "scripts/run-checks.mjs",
+    "scripts/verify-guardrails.mjs",
+    "scripts/workspace-session.mjs",
+    "src/main.ts",
+    "src/telemetry/studio-telemetry.test.ts",
+    "src/telemetry/studio-telemetry.ts"
+  ],
+  "commands": {
+    "setup": "npm install",
+    "dev": "npm run dev",
+    "format": "npm run format:check",
+    "check": "npm run check",
+    "test": "npm test",
+    "eval": "npm run eval",
+    "doctor": "npm run doctor",
+    "gc": "npm run gc"
+  },
+  "deferred": [
+    {
+      "capability": "ci",
+      "reason": "GitHub Actions workflows are configured and validated statically, but no hosted CI run has been observed yet in this local workspace.",
+      "next_step": "Push to https://github.com/chndranndr/strudel-block, confirm green CI on GitHub Actions, then run /kuskus reconcile."
+    }
+  ],
+  "evidence_gaps": []
+}

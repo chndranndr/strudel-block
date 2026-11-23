@@ -1,0 +1,17 @@
+{
+  "bd": ["bd.wav"],
+  "sd": ["sd.wav"],
+  "hh": ["hh.wav"],
+  "clap": ["clap.wav"],
+  "cowbell": ["cowbell.wav"],
+  "shaker": ["shaker.wav"],
+  "toy_piano": { "c4": ["toy_piano_c4.wav"] },
+  "marimba": { "c4": ["marimba_c4.wav"] },
+  "chiptune": { "c4": ["chiptune_c4.wav"] },
+  "kalimba": { "c4": ["kalimba_c4.wav"] },
+  "dog": ["dog.wav"],
+  "cat": ["cat.wav"],
+  "laser": ["laser.wav"],
+  "pop": ["pop.wav"],
+  "bell": ["bell.wav"]
+}
