@@ -2,43 +2,43 @@
 
 # 🎹 Strudel Block Studio
 
-**Susun bloknya. Tekan Play. Dengarkan apa yang berubah.**
+**Snap blocks together. Press Play. Hear what changes.**
 
-Studio musik visual untuk anak usia 6–11 tahun, orang tua, dan guru.
-Buat lagu tanpa mengetik kode, lalu intip pola Strudel di balik bunyinya.
+A visual music studio for kids ages 6–11, parents, and teachers.
+Make a song without typing code, then peek at the Strudel patterns behind the music.
 
-[Mulai di komputer](#jalankan-di-komputer) · [Coba remix](#tantangan-remix) · [Panduan suara](docs/sound-packs.md) · [Dokumentasi](docs/index.md)
+[Get started](#run-locally) · [Try a remix](#remix-challenge) · [Sound pack guide](docs/sound-packs.md) · [Documentation](docs/index.md)
 
-![Preset 8-Bit Adventure sedang diputar pada 136 BPM. Blok drum dan melodi di kiri, kode Strudel di kanan.](docs/images/studio.png)
+![8-Bit Adventure playing at 136 BPM, with drum and melody blocks on the left and the corresponding Strudel code on the right.](docs/images/studio.png)
 
-*8-Bit Adventure · 136 BPM · Dua melodi chiptune, satu pola drum, dan sedikit suara laser.*
+*8-Bit Adventure · 136 BPM · Two chiptune melodies, a drum beat, and a hint of laser.*
 
 </div>
 
-## Tantangan remix
+## Remix challenge
 
-**Bisakah kamu mengubah suara drum setiap empat putaran tanpa mengubah melodinya?**
+**Can you change the sound of the drums every four loops while keeping the melody the same?**
 
-1. Pilih **8-Bit Adventure** dari daftar lagu, lalu tekan **Play**.
-2. Temukan blok ungu **Every 4 Loops do 2x Faster**. Dengarkan kapan drum mulai bermain dua kali lebih cepat.
-3. Ganti **2x Faster** dengan **Underwater**. Biarkan kedua blok **Melody** tetap di tempatnya.
-4. Buka **Peek at Code** dan cari `.every(4`. Coba tebak apa yang akan terdengar jika angka 4 diganti menjadi 2.
+1. Choose **8-Bit Adventure** from the song menu and press **Play**.
+2. Find the purple **Every 4 Loops do 2x Faster** block. Listen for the moment the drums double in speed.
+3. Switch **2x Faster** to **Underwater**. Leave both **Melody** blocks where they are.
+4. Open **Peek at Code** and look for `.every(4`. What do you think you'll hear if you change the 4 to a 2 in the purple block?
 
-Drum berubah sendiri karena hanya **Drum Beat** yang berada di dalam blok ungu. Untuk percobaan berikutnya, pindahkan satu melodi ke dalam blok itu dan dengarkan bedanya.
+Only the drums change because **Drum Beat** is the only block inside the purple one. Try moving a melody inside it, too, and listen for the difference.
 
-## Dari ketukan ke lagu
+## From a beat to a song
 
-| Kalau ingin… | Coba ini |
+| Want to… | Try this |
 | --- | --- |
-| Membuat irama | Nyalakan titik di **Drum Beat**. Untuk pola yang lebih panjang, gunakan drum machine hingga 16 baris dan 32 langkah. |
-| Memainkan akor | Buka **Piano roll** dan aktifkan C4, E4, dan G4 di kolom yang sama. Ketiganya membentuk akor C mayor. |
-| Membuat suara sendiri | Pilih bentuk gelombang di **Synth**, lalu ubah *attack* dan *release* untuk mendengar bagaimana nada muncul dan menghilang. |
-| Menyusun bagian lagu | Gunakan **Play Together** untuk menumpuk suara dan **Play One After Another** untuk memainkannya bergiliran. |
-| Belajar sambil bermain | Buka **Missions** untuk mencoba enam tantangan terpandu. |
+| Build a beat | Tap the dots in **Drum Beat**. For longer patterns, use the drum machine with up to 16 rows and 32 steps. |
+| Play a chord | Open **Piano roll** and turn on C4, E4, and G4 in the same column. Together they make a C major chord. |
+| Design a sound | Pick a waveform in **Synth**, then adjust *attack* and *release* to hear how each note fades in and out. |
+| Arrange a song | Use **Play Together** to layer sounds and **Play One After Another** to play them in sequence. |
+| Learn as you play | Open **Missions** for six guided challenges. |
 
-## Jalankan di komputer
+## Run locally
 
-Siapkan **Git** dan **Node.js 24** beserta npm. Jalankan perintah berikut di terminal.
+Install **Git** and **Node.js 24** with npm, then run these commands in your terminal.
 
 ```sh
 git clone https://github.com/chndranndr/strudel-block.git
@@ -47,34 +47,34 @@ npm ci
 npm run dev
 ```
 
-Buka alamat lokal yang ditampilkan Vite, lalu tekan **Play** untuk mengaktifkan audio.
+Open the local URL printed by Vite and press **Play** to enable audio.
 
-### Pakai di kelas tanpa internet
+### Use Studio offline in the classroom
 
-Buat versi produksi dengan `npm run build`, lalu jalankan `npm run preview`. Buka alamat yang ditampilkan di browser dan tunggu **Ready to play offline!**. Sebelum kelas dimulai, putuskan koneksi internet dan muat ulang halaman pada browser yang sama.
+Run `npm run build` followed by `npm run preview`. Open the preview URL and wait for the **Ready to play offline!** message. Before class, disconnect from the internet and reload the page in the same browser to check that everything works.
 
-Studio membawa **15 sampel bawaan** dan bisa dipakai tanpa akun. Untuk menambah suara, buka **Library**. [Panduan sound pack](docs/sound-packs.md) menjelaskan cara memasang WAV lokal atau membuka koleksi opsional berisi 848 suara. Unduhan koleksi lengkap sekitar 2,82 GB.
+Studio includes **15 built-in samples** and requires no account. Open **Library** to add sounds. The [sound pack guide](docs/sound-packs.md) explains how to install local WAV packs or open the optional collection of 848 sounds. The full collection is about 2.82 GB.
 
-## Simpan dan bagikan
+## Save and share
 
-- **Share** membuat tautan berisi susunan blok. Penerima perlu memiliki sampel tambahan yang sama agar bunyinya cocok.
-- **Library → Save project** menyimpan berkas `.studio` yang bisa diedit lagi. Sampel dari paket berlabel CC0 yang dipakai lagu ikut disertakan. Sampel pribadi dan bank dari folder lokal tetap berupa referensi.
-- **Save WAV** menyimpan rekaman audio untuk didengarkan di luar studio.
+- **Share** creates a link to your block arrangement. Anyone opening it needs the same extra samples to hear the song as you do.
+- **Library → Save project** creates an editable `.studio` file. It includes samples your song uses from packs marked CC0. For private samples and local bank folders, the file stores only references.
+- **Save WAV** creates an audio recording you can play outside Studio.
 
-## Untuk pengembang
+## For developers
 
-[Blockly](https://github.com/google/blockly) menangani editor visual. Kompiler TypeScript menerjemahkan susunan blok menjadi pola [Strudel](https://strudel.cc/) untuk pemutaran dan tampilan kode. Audio melewati limiter sebelum keluar ke speaker atau direkam ke WAV.
+[Blockly](https://github.com/google/blockly) powers the visual editor. A TypeScript compiler turns the blocks into [Strudel](https://strudel.cc/) patterns for playback and generates the code shown in **Peek at Code**. Audio passes through a limiter before it reaches the speakers or the WAV recorder.
 
-| Perintah | Kegunaan |
+| Command | Purpose |
 | --- | --- |
-| `npm run check` | Periksa tipe, format, dokumentasi, dan batas arsitektur. |
-| `npm test` | Jalankan tes unit dengan Vitest. |
-| `npm run build` | Bangun PWA statis ke folder `dist/`. |
-| `npm run legibility` | Periksa tampilan, aksesibilitas, dan galat browser setelah build. |
-| `npm run eval` | Uji alur pengguna, operasi offline, dan ukuran bundle. |
-| `npm run parity:inventory` | Petakan operasi Strudel ke blok visual. |
-| `npm run parity:audio` | Bandingkan render audio blok dengan pola Strudel acuan. |
+| `npm run check` | Check types, formatting, documentation, and architecture boundaries. |
+| `npm test` | Run unit tests with Vitest. |
+| `npm run build` | Build the static PWA in `dist/`. |
+| `npm run legibility` | Check the built app for layout issues, accessibility problems, and browser errors. |
+| `npm run eval` | Test user journeys, offline behavior, and bundle size. |
+| `npm run parity:inventory` | Map Strudel operations to visual blocks. |
+| `npm run parity:audio` | Compare audio rendered from blocks with reference Strudel patterns. |
 
-**Status proyek** — Kesetaraan musikal dengan Strudel masih dalam pengujian. [Catatan implementasi](docs/plans/strudel-parity.md) merinci cakupan, toleransi audio, dan fitur yang masih terbuka.
+**Project status** — Musical parity with Strudel is still under test. The [implementation ledger](docs/plans/strudel-parity.md) tracks coverage, audio tolerances, and remaining gaps.
 
-[Arsitektur](docs/architecture.md) · [Kualitas dan pengujian](docs/quality.md) · [Keamanan audio dan privasi](docs/reliability-security.md) · [Panduan kontribusi](AGENTS.md)
+[Architecture](docs/architecture.md) · [Quality and testing](docs/quality.md) · [Audio safety and privacy](docs/reliability-security.md) · [Contributor guide](AGENTS.md)
