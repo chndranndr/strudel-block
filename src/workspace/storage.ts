@@ -1,3 +1,4 @@
+import { validateRows } from './field-rows.ts';
 import * as Blockly from 'blockly';
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import { DEFAULT_BPM } from '../audio/engine.ts';
@@ -5,7 +6,7 @@ import {
   type DraggableWorkspaceLike,
   shouldRecompileForEvent,
 } from '../compiler/ast-to-pattern.ts';
-import { CORE_BLOCK_TYPES } from './blocks.ts';
+import { BLOCK_TYPES, CORE_BLOCK_TYPES } from './blocks.ts';
 import { VALID_MISSION_IDS, type MissionId } from './missions.ts';
 
 export const STORAGE_KEY = 'strudel-block-studio:workspace:v1';
@@ -24,7 +25,7 @@ export const AUTOSAVE_DEBOUNCE_MS = 500;
 const VALID_BLOCK_TYPES = new Set<string>(CORE_BLOCK_TYPES);
 
 export interface StoredSongState {
-  v: 1;
+  v: 1 | 2;
   bpm: number;
   workspace: Record<string, unknown>;
 }
@@ -69,6 +70,9 @@ function isValidBlockNode(node: unknown, depth: number): boolean {
     return false;
   }
 
+  if (isPlainObject(node.fields) && 'ROWS' in node.fields &&
+      !validateRows(node.fields.ROWS, node.type === BLOCK_TYPES.PIANO_ROLL)) return false;
+
   if (node.inputs !== undefined) {
     if (!isPlainObject(node.inputs)) {
       return false;
@@ -109,7 +113,7 @@ export function validateStoredSongState(raw: unknown): StoredSongState | null {
   let candidateWorkspace: unknown;
   let candidateBpm: unknown = DEFAULT_BPM;
 
-  if (raw.v === 1 && 'workspace' in raw) {
+  if ((raw.v === 1 || raw.v === 2) && 'workspace' in raw) {
     candidateWorkspace = raw.workspace;
     candidateBpm = raw.bpm;
   } else if ('blocks' in raw && !('v' in raw)) {
@@ -140,7 +144,7 @@ export function validateStoredSongState(raw: unknown): StoredSongState | null {
   }
 
   return {
-    v: 1,
+    v: 2,
     bpm: clampStudioBpm(candidateBpm),
     workspace: candidateWorkspace,
   };
@@ -183,8 +187,11 @@ export function encodeSongToHash(state: StoredSongState): string {
     throw new Error('Cannot encode invalid song state');
   }
   const json = JSON.stringify(validated);
-  const compressed = deflateSync(strToU8(json), { level: 9 });
-  return `${URL_HASH_PREFIX}${uint8ToBase64Url(compressed)}`;
+  const bytes = strToU8(json);
+  if (bytes.length > MAX_DECOMPRESSED_JSON_BYTES) throw new Error('Song exceeds share size limit');
+  const hash = URL_HASH_PREFIX + uint8ToBase64Url(deflateSync(bytes, { level: 9 }));
+  if (hash.length > MAX_ENCODED_HASH_LENGTH) throw new Error('Song exceeds link size limit');
+  return hash;
 }
 
 export function decodeSongFromHash(hash: string): StoredSongState | null {
@@ -209,7 +216,7 @@ export function decodeSongFromHash(hash: string): StoredSongState | null {
   }
 
   try {
-    const inflated = inflateSync(compressed);
+    const inflated = inflateSync(compressed, { out: new Uint8Array(MAX_DECOMPRESSED_JSON_BYTES + 1) });
     if (inflated.byteLength > MAX_DECOMPRESSED_JSON_BYTES) {
       return null;
     }
@@ -392,7 +399,7 @@ export function captureWorkspaceSongState(
     unknown
   >;
   return {
-    v: 1,
+    v: 2,
     bpm: clampStudioBpm(bpm),
     workspace: serialized,
   };

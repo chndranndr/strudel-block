@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format:check": "node scripts/check-format.mjs",
+    "parity:inventory": "node scripts/parity-inventory.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "check:arch": "node scripts/check-architecture.mjs",
     "check:invariants": "node scripts/check-invariants.mjs",
@@ -20,18 +21,30 @@
     "session:status": "node scripts/workspace-session.mjs status",
     "eval": "node scripts/eval-journeys.mjs",
     "doctor": "node scripts/doctor.mjs",
-    "gc": "node scripts/gc.mjs"
+    "gc": "node scripts/gc.mjs",
+    "parity:audio": "node scripts/parity-audio.mjs",
+    "parity:banks": "node scripts/parity-banks.mjs"
   },
   "dependencies": {
-    "@strudel/core": "^1.2.6",
-    "@strudel/webaudio": "^1.3.0",
+    "@strudel/core": "1.3.0",
+    "@strudel/tonal": "1.3.0",
+    "@strudel/webaudio": "1.4.0",
+    "@tonaljs/interval": "4.8.2",
+    "@tonaljs/scale-type": "4.11.0",
     "blockly": "^13.5.0",
+    "chord-voicings": "0.0.1",
     "fflate": "^0.8.3"
   },
   "devDependencies": {
+    "@strudel/mini": "1.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "14.0.9"
+    }
   }
 }

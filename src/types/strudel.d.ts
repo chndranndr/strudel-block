@@ -1,4 +1,47 @@
+declare module '@strudel/tonal';
 declare module '@strudel/core' {
+  export function chord(symbol: string): Pattern<StrudelHapValue>;
+  export function n(value: number): Pattern<StrudelHapValue>;
+  export const rand: Pattern<number>;
+  export const perlin: Pattern<number>;
+  export function wchoose(...pairs: [number, number][]): Pattern<number>;
+  export const stackLeft: typeof cat;
+  export const stackRight: typeof cat;
+  export const stackCenter: typeof cat;
+  export const stackRepeat: typeof cat;
+  export const tour: typeof cat;
+  export const stepcat: typeof cat;
+  export const polymeter: typeof cat;
+  export const polyrhythm: typeof cat;
+  export const stepalt: typeof cat;
+  export const slowcatPrime: typeof cat;
+  export const chooseCycles: typeof cat;
+  export const randcat: typeof cat;
+  export const choose: typeof cat;
+  export function run(n: number, bits?: number): Pattern<number>;
+  export function randrun(n: number, bits?: number): Pattern<number>;
+  export function irand(n: number, bits?: number): Pattern<number>;
+  export function brandBy(n: number, bits?: number): Pattern<number>;
+  export function binary(n: number, bits?: number): Pattern<number>;
+  export function binaryN(n: number, bits?: number): Pattern<number>;
+  export function steady(n: number, bits?: number): Pattern<number>;
+  export const sine2: Pattern<number>;
+  export const cosine2: Pattern<number>;
+  export const tri2: Pattern<number>;
+  export const itri2: Pattern<number>;
+  export const saw2: Pattern<number>;
+  export const isaw2: Pattern<number>;
+  export const square2: Pattern<number>;
+  export const isquare2: Pattern<number>;
+  export const rand2: Pattern<number>;
+  export const cosine: Pattern<number>;
+  export const itri: Pattern<number>;
+  export const isaw: Pattern<number>;
+  export const isquare: Pattern<number>;
+  export const sine: Pattern<number>;
+  export const saw: Pattern<number>;
+  export const square: Pattern<number>;
+  export const tri: Pattern<number>;
   export interface Fraction {
     valueOf(): number;
     toFraction(): string;
@@ -108,8 +151,33 @@ declare module '@strudel/core' {
     discreteOnly(): Pattern<T>;
     withValue<U>(fn: (value: T) => U): Pattern<U>;
     fmap<U>(fn: (value: T) => U): Pattern<U>;
+    add(num: number): Pattern<T>;
+    sub(num: number): Pattern<T>;
+    mul(num: number): Pattern<T>;
+    div(num: number): Pattern<T>;
+    segment(num: number): Pattern<T>;
+    fromBipolar(): Pattern<number>;
+    rangex(min: number, max: number): Pattern<number>;
+    range2(min: number, max: number): Pattern<number>;
+    range(min: number, max: number): Pattern<number>;
     fast(factor: number | Pattern<number>): Pattern<T>;
     slow(factor: number | Pattern<number>): Pattern<T>;
+    swingBy(amount: number, n: number): Pattern<T>;
+    degradeBy(amount: number): Pattern<T>;
+    bank(name: string): Pattern<T>;
+    zzfx(parameters: number[]): Pattern<T>;
+    dict(name: string | Record<string, number[][]>): Pattern<T>;
+    anchor(note: string): Pattern<T>;
+    mode(mode: string): Pattern<T>;
+    offset(value: number): Pattern<T>;
+    rootNotes(octave: number): Pattern<T>;
+    scaleTranspose(steps: number): Pattern<T>;
+    voicing(): Pattern<T>;
+    scale(key: string): Pattern<T>;
+    late(amount: number): Pattern<T>;
+    euclid(hits: number, slots: number): Pattern<T>;
+    mask(steps: Pattern<number>): Pattern<T>;
+    struct(steps: Pattern<number>): Pattern<T>;
     rev(): Pattern<T>;
     every(cycles: number | Pattern<number>, fn: (pat: Pattern<T>) => Pattern<T>): Pattern<T>;
     stack(...others: Array<Pattern<T>>): Pattern<T>;
@@ -140,17 +208,15 @@ declare module '@strudel/core' {
     log(): Pattern<T>;
   }
 
-  export type OnTriggerCallback = (
+  export type OnScheduleCallback = (
     hap: Hap,
-    deadline: number,
-    duration: number,
-    cps: number,
     targetTime: number,
+    cps: number,
   ) => void | Promise<void>;
 
   export interface CyclistOptions {
     interval?: number;
-    onTrigger?: OnTriggerCallback;
+    onSchedule?: OnScheduleCallback;
     onToggle?: (started: boolean) => void;
     onError?: (error: unknown) => void;
     getTime: () => number;
@@ -223,15 +289,14 @@ declare module '@strudel/webaudio' {
 
   export function webaudioOutput(
     hap: Hap,
-    deadline: number,
-    duration: number,
-    cps: number,
     targetTime: number,
+    cps: number,
   ): Promise<void> | void;
 
   export function initAudio(options?: InitAudioOptions): Promise<void>;
   export function getAudioContext(): AudioContext;
   export function setAudioContext(context: AudioContext): AudioContext;
+  export function registerZZFXSounds(): void;
   export function registerSynthSounds(): void;
   export function samples(
     mapOrUrl: SampleMap | string,
@@ -249,4 +314,23 @@ declare module '@strudel/webaudio' {
     controller: SuperdoughAudioController,
   ): SuperdoughAudioController;
   export function resetGlobalEffects(): void;
+}
+
+declare module '@strudel/mini' {
+  export function mini(code: string): import('@strudel/core').Pattern<string>;
+}
+
+declare module 'chord-voicings' {
+  interface Tools {
+    minTopNoteDiff: (candidates: string[][], last?: string[]) => string[];
+    dictionaryVoicing(options: {
+      chord: string;
+      range: [string, string];
+      dictionary: Record<string, string[]>;
+      picker: Tools['minTopNoteDiff'];
+      lastVoicing?: string[];
+    }): string[];
+  }
+  const tools: Tools & { default?: Tools };
+  export default tools;
 }

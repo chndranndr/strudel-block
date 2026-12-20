@@ -9,7 +9,7 @@ import {
 } from '@strudel/core';
 import {
   loadBuffer,
-  registerSynthSounds,
+  registerSynthSounds, registerZZFXSounds,
   samples,
   type SampleMap,
 } from '@strudel/webaudio';
@@ -39,6 +39,23 @@ export function auditionNote(
     return;
   }
   auditionHandler?.({ note: noteName, s: instrument, velocity });
+}
+
+export function parseLocalManifest(value: unknown): SampleMap {
+  const invalid = new Error('Invalid local sample manifest');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid;
+  const files = (entry: unknown) => {
+    const list = Array.isArray(entry) ? entry : [entry];
+    return list.length > 0 && list.every(item => typeof item === 'string' && /^[a-z0-9_-]+\.wav$/i.test(item));
+  };
+  for (const [sound, entry] of Object.entries(value)) {
+    if (!/^[a-z][a-z0-9_]*$/i.test(sound)) throw invalid;
+    if (files(entry)) continue;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw invalid;
+    const notes = Object.entries(entry);
+    if (!notes.length || !notes.every(([key, data]) => /^[a-g][#b]?[0-9]$/i.test(key) && files(data))) throw invalid;
+  }
+  return value as SampleMap;
 }
 
 function collectSampleUrls(manifest: SampleMap, baseUrl: string): string[] {
@@ -93,6 +110,7 @@ export function resolveSamplesBaseUrl(baseUri?: string): string {
 export async function loadLocalSamples(ctx?: AudioContext): Promise<void> {
   if (!samplesRegistered) {
     registerSynthSounds();
+    registerZZFXSounds();
 
     if (typeof fetch === 'function') {
       const samplesBase = resolveSamplesBaseUrl();
@@ -100,7 +118,7 @@ export async function loadLocalSamples(ctx?: AudioContext): Promise<void> {
       if (!response.ok) {
         throw new Error(`Failed to load ${samplesBase}manifest.json (${response.status})`);
       }
-      const manifest = (await response.json()) as SampleMap;
+      const manifest = parseLocalManifest(await response.json());
       await samples(manifest, samplesBase);
 
       if (ctx) {
@@ -191,4 +209,32 @@ export function createPhase0TestPattern(
     ...stackedLoudVoices,
     ticks,
   );
+}
+
+type Clip = Uint8Array<ArrayBuffer> | File;
+export type LocalBank = Clip[] | Record<string, Clip[]>;
+
+let packUrls: string[] = [];
+
+export async function registerLocalWaves(waves: Map<string, LocalBank>) {
+  const next: string[] = [];
+  const map: SampleMap = {};
+  const urlFor = (clip: Clip) => {
+    const url = URL.createObjectURL(clip instanceof Blob ? clip : new Blob([clip], { type: 'audio/wav' }));
+    next.push(url);
+    return url;
+  };
+  try {
+    for (const [name, sound] of waves) {
+      if (Array.isArray(sound)) map[name] = sound.map(urlFor);
+      else map[name] = Object.fromEntries(Object.entries(sound).map(([root, clips]) =>
+        [root, clips.map(urlFor)]));
+    }
+    if (next.length) await samples(map, '');
+  } catch (error) {
+    for (const url of next) URL.revokeObjectURL(url);
+    throw error;
+  }
+  for (const url of packUrls) URL.revokeObjectURL(url);
+  packUrls = next;
 }

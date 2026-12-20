@@ -143,3 +143,33 @@ describe('Phase 4 Guided Missions Evaluator', () => {
     expect(map.get('speed-wizard')?.completed).toBe(false);
   });
 });
+
+it('recognizes the new editors while ignoring muted drum rows', () => {
+  const ws = new Blockly.Workspace();
+  const drums = ws.newBlock('studio_drums');
+  const roll = ws.newBlock('studio_roll');
+  attachInput(createRoot(ws), 'TRACKS', drums);
+  attachNext(drums, roll);
+  const matched = () => evaluateMissions(ws).find(m => m.definition.id === 'beat-maker')!.matchedNow;
+  expect(matched()).toBe(true);
+  drums.setFieldValue([{ sound: 'hh', mute: true, steps: [{ velocity: 1, chance: 1, length: 1 }] }], 'ROWS');
+  expect(matched()).toBe(false);
+  ws.dispose();
+});
+
+it('follows referenced motifs and ignores tracks muted by solo', () => {
+  const ws = new Blockly.Workspace();
+  const motif = ws.newBlock('studio_define');
+  attachInput(motif, 'BODY', createActiveDrums(ws));
+  const a = ws.newBlock('studio_track');
+  const b = ws.newBlock('studio_track');
+  attachInput(createRoot(ws), 'TRACKS', a);
+  attachNext(a, b);
+  attachInput(a, 'BODY', ws.newBlock('studio_use'));
+  attachInput(b, 'BODY', createActiveMelody(ws));
+  const matched = () => evaluateMissions(ws).find(m => m.definition.id === 'beat-maker')!.matchedNow;
+  expect(matched()).toBe(true);
+  b.setFieldValue('solo', 'MODE');
+  expect(matched()).toBe(false);
+  ws.dispose();
+});

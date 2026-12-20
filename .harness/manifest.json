@@ -44,7 +44,7 @@
     },
     "evaluation": {
       "status": "implemented",
-      "artifacts": ["docs/quality.md", "scripts/eval-journeys.mjs"],
+      "artifacts": ["docs/quality.md", "scripts/eval-journeys.mjs", "scripts/parity-journey.mjs", "scripts/parity-audio.mjs", "scripts/parity-banks.mjs", "scripts/render-reference.mjs"],
       "verify": ["npm run eval"]
     },
     "execution_planning": {
@@ -86,6 +86,7 @@
         "package.json",
         "scripts/check-docs.mjs",
         "scripts/check-format.mjs",
+        "scripts/parity-inventory.mjs",
         "scripts/run-checks.mjs",
         "scripts/verify-guardrails.mjs"
       ],
@@ -147,6 +148,11 @@
     "scripts/doctor.mjs",
     "scripts/eval-journeys.mjs",
     "scripts/gc.mjs",
+    "scripts/parity-audio.mjs",
+    "scripts/parity-banks.mjs",
+    "scripts/parity-inventory.mjs",
+    "scripts/parity-journey.mjs",
+    "scripts/render-reference.mjs",
     "scripts/run-checks.mjs",
     "scripts/verify-guardrails.mjs",
     "scripts/workspace-session.mjs",

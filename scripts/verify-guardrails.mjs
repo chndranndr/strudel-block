@@ -117,6 +117,14 @@ function main() {
     'Negative control: missing/empty sample file must fail',
   );
 
+  for (const [name, valid] of [['sine', true], ['not_in_catalog', false]]) {
+    const result = checkDomainInvariants({
+      manifestJson,
+      blocksSource: cleanArchFiles['src/workspace/blocks.ts'].replaceAll("['Sine', 'sine']", `['Sine', '${name}']`),
+    });
+    assert.equal(result.some(v => v.rule === 'sound-in-manifest'), !valid);
+  }
+
   const unsafeLimiter = checkDomainInvariants({
     manifestJson,
     sampleSizes: Object.fromEntries(Object.keys(manifestJson).map((k) => [`${k}.wav`, 100])),

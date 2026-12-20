@@ -34,3 +34,13 @@ Because this is a COPPA-aligned offline static SPA, telemetry stays 100% local i
   - `document.documentElement.dataset.studioHealth` (`"booting" | "ready" | "degraded"`)
   - `<script id="studio-health" type="application/json">` in `<head>`
   - `window.__STUDIO_TELEMETRY__.getHealth() / getMetrics() / getLogs() / getTraces() / getSnapshot()`
+
+## Versioned scores and packs
+
+The v2 reader accepts v1 and unversioned workspaces. Both sides of the URL codec enforce the same length and decoded size budgets. Imported rows pass through the same shape checks as the fields. The compiler limits reference expansion, conditional speed and estimated density before querying the scheduler. Local WAV packs have strict PCM and size checks. See [sound packs](sound-packs.md) for limits and licensing. There are no external sample URLs or automatic downloads.
+
+### Optional bank directory
+
+Only the development script `scripts/parity-banks.mjs` fetches the pinned upstream collections. The PWA requires an explicit directory selection, resolves manifest names against selected File objects and registers local blob URLs. The reader rejects duplicate filenames, missing clips, remote paths, oversized entries and invalid pitch maps. Browser selection does not recheck Git blob IDs. Use the verified mirror for reference comparisons. The folder is excluded from portable exports and service worker caches.
+
+Control expressions coerce invalid numeric results to zero before clamping. Tempo events stay within 0.25–0.625 cycles per second. Bytebeat expressions and dynamic source code stay outside the visual operation lists.

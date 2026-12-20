@@ -69,11 +69,11 @@ describe('AST-to-Code Formatter (Peek at Code)', () => {
     });
 
     const code = formatWorkspaceCode(ws, { includeTempoHeader: false });
-    expect(code).toContain('s("bd ~ bd ~")');
+    expect(code).toContain('s("bd ~ bd ~").velocity(0.95)');
     expect(code).toContain('s("~ sd ~ sd")');
     // Leading orphaned '-' maps to '~', holds after notes map to '_' and trigger .clip(1)
-    expect(code).toContain('note("~ c4 _ ~ e4 _ g4 _").s("marimba").clip(1)');
-    expect(code).toContain('s("laser").fast(4)');
+    expect(code).toContain('note("~ c4 _ ~ e4 _ g4 _").s("marimba").clip(1).velocity(0.85).release(0.08)');
+    expect(code).toContain('s("laser").velocity(0.9).fast(4)');
     expect(code).not.toContain('stepTicks');
     expect(code).not.toContain('_playhead');
   });
@@ -132,9 +132,9 @@ describe('AST-to-Code Formatter (Peek at Code)', () => {
     const code = formatWorkspaceCode(ws, { includeTempoHeader: false });
     expect(code).toContain('cat(');
     expect(code).toContain('s("dog")');
-    expect(code).toContain('s("cat").fast(2)');
+    expect(code).toContain('s("cat").velocity(0.9).fast(2)');
     expect(code).toContain(
-      's("bell").fast(2).fast(2).fast(2).rev().every(4, x => x.hpf(800)).delay(0.45).room(0.6).lpf(600).gain(0.4)',
+      's("bell").velocity(0.9).fast(2).fast(2).fast(2).rev().every(4, x => x.hpf(800)).delay(0.45).room(0.6).lpf(600).gain(0.4)',
     );
     // Fourth fast(2) omitted because speed clamped cleanly at 8x
     expect(code).not.toContain('.fast(2).fast(2).fast(2).fast(2)');
@@ -158,4 +158,51 @@ describe('AST-to-Code Formatter (Peek at Code)', () => {
       expect(audioHaps.length).toBeGreaterThan(0);
     }
   });
+});
+
+it('keeps active silent cycles in cat while ignoring disabled parts', () => {
+  const ws = new Blockly.Workspace();
+  const seq = createRootWith(ws, w => w.newBlock(BLOCK_TYPES.PLAY_IN_ORDER)).getInputTargetBlock('TRACKS')!;
+  const dog = ws.newBlock(BLOCK_TYPES.SOUND_FX);
+  const blank = ws.newBlock(BLOCK_TYPES.PLAY_TOGETHER);
+  const bell = ws.newBlock(BLOCK_TYPES.SOUND_FX);
+  bell.setFieldValue('bell', 'SOUND');
+  attachBody(seq, 'PARTS', dog);
+  attachNext(dog, blank);
+  attachNext(blank, bell);
+  const events = compileWorkspaceToPattern(ws).queryArc(0, 4);
+  expect(events.map(h => [Number(h.whole!.begin), h.value.s])).toEqual([[0, 'dog'], [2, 'bell'], [3, 'dog']]);
+  expect(formatWorkspaceCode(ws)).toMatch(/dog[^]*silence[^]*bell/);
+  blank.setDisabledReason(true, 'test');
+  expect(formatWorkspaceCode(ws)).not.toContain('silence');
+  ws.dispose();
+});
+
+it('round trips a typed filter signal and follows its range over four cycles', () => {
+  const ws = new Blockly.Workspace();
+  const filter = createRootWith(ws, w => w.newBlock('studio_control')).getInputTargetBlock('TRACKS')!;
+  attachBody(filter, 'BODY', ws.newBlock(BLOCK_TYPES.SOUND_FX));
+  const signal = ws.newBlock('studio_signal');
+  filter.getInput('VALUE')!.connection!.connect(signal.outputConnection!);
+  const copy = new Blockly.Workspace();
+  Blockly.serialization.workspaces.load(Blockly.serialization.workspaces.save(ws), copy);
+  expect(formatWorkspaceCode(copy)).toContain('.lpf(sine.range(300, 3000).slow(4))');
+  const events = compileWorkspaceToPattern(copy).queryArc(0, 4);
+  expect(events.map(h => Math.round(Number(h.value.cutoff)))).toEqual([1650, 3000, 1650, 300]);
+  ws.dispose();
+  copy.dispose();
+});
+
+it('keeps the same signal connection when editing a collapsed filter', async () => {
+  const { setFilterSignal } = await import('../workspace/field-parameter.ts');
+  const ws = new Blockly.Workspace();
+  const filter = createRootWith(ws, w => w.newBlock('studio_control')).getInputTargetBlock('TRACKS')!;
+  attachBody(filter, 'BODY', ws.newBlock(BLOCK_TYPES.SOUND_FX));
+  setFilterSignal(filter, 'sine', 100, 900, 2);
+  const source = filter.getInputTargetBlock('VALUE');
+  filter.setCollapsed(true);
+  setFilterSignal(filter, 'tri', 200, 800, 4);
+  expect(filter.getInputTargetBlock('VALUE')).toBe(source);
+  expect(formatWorkspaceCode(ws)).toContain('.lpf(tri.range(200, 800).slow(4))');
+  ws.dispose();
 });

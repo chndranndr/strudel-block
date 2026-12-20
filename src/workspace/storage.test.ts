@@ -26,6 +26,7 @@ import {
   saveCompletedMissionIds,
   saveLatencyOffsetMs,
   saveSongToLocalStorage,
+  validateStoredSongState,
   type StorageLike,
   type StoredSongState,
 } from './storage.ts';
@@ -78,6 +79,7 @@ describe('Persistence & URL Hash Sharing', () => {
     const decoded = decodeSongFromHash(hash);
     expect(decoded).not.toBeNull();
     expect(decoded?.bpm).toBe(132);
+    expect(decoded?.v).toBe(2);
 
     const restoredWs = new Blockly.Workspace();
     Blockly.serialization.workspaces.load(decoded!.workspace, restoredWs);
@@ -157,7 +159,7 @@ describe('Persistence & URL Hash Sharing', () => {
     expect(ok).toBe(true);
 
     const loaded = loadSongFromLocalStorage(mem);
-    expect(loaded).toEqual({ v: 1, bpm: preset.bpm, workspace: preset.workspace });
+    expect(loaded).toEqual({ v: 2, bpm: preset.bpm, workspace: preset.workspace });
 
     // Corrupt localStorage value returns null
     mem.store.set(STORAGE_KEY, '{corrupt json');
@@ -304,3 +306,14 @@ function buildRawHash(payload: unknown): string {
     .replace(/=+$/, '');
   return `#s=${b64url}`;
 }
+
+it('never emits a link whose song exceeds the decoder size limit', () => {
+  const workspace = { ...SONG_PRESETS[0]!.workspace, extra: 'a'.repeat(200_001) };
+  expect(() => encodeSongToHash({ v: 1, bpm: 120, workspace })).toThrow();
+});
+
+it('rejects invalid row state before Blockly can substitute a default rhythm', () => {
+  const blocks = [{ type: 'studio_drums', fields: { ROWS: [{ sound: 'unknown', steps: [null] }] } }];
+  expect(validateStoredSongState({ blocks: { blocks } })).toBeNull();
+  expect(validateStoredSongState({ blocks: { blocks: [] } })?.v).toBe(2);
+});

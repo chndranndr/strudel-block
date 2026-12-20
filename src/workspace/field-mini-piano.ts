@@ -1,3 +1,4 @@
+import { resolveSound } from './sound-library.ts';
 import * as Blockly from 'blockly';
 import {
   registerPlayheadField,
@@ -791,7 +792,7 @@ export class FieldMiniPiano
 
   private getInstrument(): string {
     const raw = this.getSourceBlock()?.getFieldValue('INSTRUMENT');
-    return typeof raw === 'string' && raw.length > 0 ? raw : 'toy_piano';
+    return typeof raw === 'string' && raw.length > 0 ? resolveSound(raw) : 'toy_piano';
   }
 
   private getValueOrDefault(): MelodyNotesValue {

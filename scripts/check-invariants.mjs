@@ -249,7 +249,7 @@ export function checkDomainInvariants(ctx) {
 
   for (const fieldName of ['INSTRUMENT', 'SOUND']) {
     const blockOptionRegex = new RegExp(
-      `name:\\s*['"]${fieldName}['"][\\s\\S]*?options:\\s*\\[([\\s\\S]*?)\\]`,
+      `name:\\s*['"]${fieldName}['"][\\s\\S]*?options:\\s*\\[([\\s\\S]*?)\\]\\s*,?\\s*}`,
       'm',
     );
     const optMatch = blockOptionRegex.exec(blocksSource);
@@ -257,7 +257,9 @@ export function checkDomainInvariants(ctx) {
       const pairs = [...optMatch[1].matchAll(/\[\s*['"][^'"]+['"]\s*,\s*['"]([^'"]+)['"]\s*\]/g)];
       for (const pair of pairs) {
         const key = pair[1];
-        if (!manifestKeys.has(key)) {
+        const synth = fieldName === 'INSTRUMENT' &&
+          ['sine', 'triangle', 'square', 'sawtooth', 'supersaw'].includes(key);
+        if (!synth && !manifestKeys.has(key)) {
           violations.push({
             file: 'src/workspace/blocks.ts',
             rule: 'sound-in-manifest',

@@ -321,8 +321,7 @@ export class AudioEngine {
           this.cyclist = this.createCyclistFn({
             getTime: () => ctx.currentTime,
             latency: this.latency,
-            onTrigger: (hap, deadline, duration, cps, targetTime) =>
-              this.handleTrigger(hap, deadline, duration, cps, targetTime),
+            onSchedule: (hap, time, cps) => this.handleSchedule(hap, time, cps),
             onToggle: (started) => {
               this.playing = started;
               this.emitState();
@@ -331,7 +330,8 @@ export class AudioEngine {
           this.cyclist.setCps(this.cps);
           const effectivePattern = this.getEffectivePattern();
           if (effectivePattern) {
-            await this.cyclist.setPattern(effectivePattern, false);
+            if (this.cyclist.cps !== this.cps) this.cyclist.setCps(this.cps);
+      await this.cyclist.setPattern(effectivePattern, false);
           }
         }
       })().catch((error) => {
@@ -343,13 +343,12 @@ export class AudioEngine {
     await this.initPromise;
   }
 
-  private handleTrigger(
+  private handleSchedule(
     hap: Hap,
-    deadline: number,
-    duration: number,
-    cps: number,
     targetTime: number,
+    cps: number,
   ): void | Promise<void> {
+    const duration = Number(hap.duration) / cps;
     const value = hap.value as StrudelHapValue | null | undefined;
     if (value && typeof value === 'object' && value._playhead) {
       this.playheadBus.enqueueTick({
@@ -379,7 +378,7 @@ export class AudioEngine {
       return;
     }
 
-    return this.audioOutputFn(hap, deadline, duration, cps, targetTime);
+    return this.audioOutputFn(hap, targetTime, cps);
   }
 
   async start(pattern?: Pattern<StrudelHapValue>): Promise<void> {
@@ -400,6 +399,7 @@ export class AudioEngine {
 
     const effectivePattern = this.getEffectivePattern();
     if (effectivePattern) {
+      if (this.cyclist.cps !== this.cps) this.cyclist.setCps(this.cps);
       await this.cyclist.setPattern(effectivePattern, false);
     }
 
@@ -420,6 +420,7 @@ export class AudioEngine {
     this.userPattern = pattern;
     const effectivePattern = this.getEffectivePattern();
     if (this.cyclist && effectivePattern) {
+      if (this.cyclist.cps !== this.cps) this.cyclist.setCps(this.cps);
       await this.cyclist.setPattern(effectivePattern, false);
     }
     this.playheadBus.flush();
@@ -452,14 +453,13 @@ export class AudioEngine {
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
-    const [hap] = pure(value).queryArc(0, 1);
+    const [hap] = pure(value).slow(0.35 * this.cps).queryArc(0, 1);
     if (!hap) {
       return;
     }
     const deadline = 0.015;
-    const duration = 0.35;
     const targetTime = ctx.currentTime + deadline;
-    await this.audioOutputFn(hap, deadline, duration, this.cps, targetTime);
+    await this.audioOutputFn(hap, targetTime, this.cps);
   }
 
   setBpm(bpm: number): void {

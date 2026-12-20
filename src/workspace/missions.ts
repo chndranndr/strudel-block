@@ -1,3 +1,5 @@
+import { definitionResolver, isActive as isBlockActive, statementChain } from './structure.ts';
+import { activeRows, segments, type Row } from './field-rows.ts';
 import * as Blockly from 'blockly';
 import { BLOCK_TYPES } from './blocks.ts';
 import { normalizeDrumGrid } from './field-drum-grid.ts';
@@ -78,47 +80,39 @@ export const VALID_MISSION_IDS = new Set<MissionId>(
   STUDIO_MISSIONS.map((mission) => mission.id),
 );
 
-function isBlockActive(block: Blockly.Block): boolean {
-  return block.isEnabled() && !block.isInsertionMarker() && !block.isDisposed();
-}
-
-/**
- * Walks all enabled blocks connected directly or recursively under `song_root` roots.
- */
-export function collectConnectedBlocks(workspace: Blockly.Workspace): Blockly.Block[] {
-  const roots = workspace
-    .getTopBlocks(true)
-    .filter((block) => block.type === BLOCK_TYPES.SONG_ROOT && isBlockActive(block));
-
-  const collected: Blockly.Block[] = [];
-  const visited = new Set<string>();
-  const queue: Blockly.Block[] = [...roots];
-
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (!current || visited.has(current.id) || !isBlockActive(current)) {
-      continue;
+function reachable(workspace: Blockly.Workspace, roots: Blockly.Block[]) {
+  const resolve = definitionResolver(workspace);
+  const seen = new Set<string>();
+  const queue = [...roots];
+  const blocks: Blockly.Block[] = [];
+  while (queue.length) {
+    const block = queue.pop()!;
+    if (!isBlockActive(block) || seen.has(block.id)) continue;
+    seen.add(block.id);
+    blocks.push(block);
+    if (block.type === BLOCK_TYPES.USE || block.type === BLOCK_TYPES.APPLY) {
+      const definition = resolve(block);
+      if (definition) queue.push(definition);
     }
-    visited.add(current.id);
-    collected.push(current);
-
-    for (const input of current.inputList) {
-      const target = input.connection?.targetBlock() ?? null;
-      if (target && isBlockActive(target)) {
-        queue.push(target);
+    for (const input of block.inputList) {
+      for (const child of statementChain(input.connection?.targetBlock() ?? null)) {
+        if (!child.muted) queue.push(child.block);
       }
     }
-
-    const next = current.getNextBlock();
-    if (next && isBlockActive(next)) {
-      queue.push(next);
-    }
   }
+  return blocks;
+}
 
-  return collected;
+export function collectConnectedBlocks(workspace: Blockly.Workspace): Blockly.Block[] {
+  return reachable(workspace, workspace.getTopBlocks(true).filter(b => b.type === BLOCK_TYPES.SONG_ROOT));
+}
+
+function playableRows(block: Blockly.Block) {
+  return activeRows(block.getFieldValue('ROWS') as Row[]).filter(row => segments(row).some(s => s.hit));
 }
 
 function hasActiveDrumHits(block: Blockly.Block): boolean {
+  if (block.type === BLOCK_TYPES.DRUM_MACHINE) return playableRows(block).length > 0;
   if (block.type !== BLOCK_TYPES.DRUM_GRID) {
     return false;
   }
@@ -127,6 +121,8 @@ function hasActiveDrumHits(block: Blockly.Block): boolean {
 }
 
 function hasActiveMelodyNotes(block: Blockly.Block): boolean {
+  if (block.type === BLOCK_TYPES.HARMONY || block.type === BLOCK_TYPES.VOICING) return true;
+  if (block.type === BLOCK_TYPES.PIANO_ROLL) return playableRows(block).length > 0;
   if (block.type !== BLOCK_TYPES.MELODY_PIANO) {
     return false;
   }
@@ -160,42 +156,13 @@ function hasPlayableLeaf(block: Blockly.Block): boolean {
   return (
     hasActiveDrumHits(block) ||
     hasActiveMelodyNotes(block) ||
-    block.type === BLOCK_TYPES.SOUND_FX
+    block.type === BLOCK_TYPES.SOUND_FX || block.type === BLOCK_TYPES.CHIP
   );
 }
 
-function subtreeHasPlayableLeaf(root: Blockly.Block | null): boolean {
-  if (!root || !isBlockActive(root)) {
-    return false;
-  }
-  const visited = new Set<string>();
-  const queue: Blockly.Block[] = [root];
-
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (!current || visited.has(current.id) || !isBlockActive(current)) {
-      continue;
-    }
-    visited.add(current.id);
-    if (hasPlayableLeaf(current)) {
-      return true;
-    }
-    for (const input of current.inputList) {
-      const target = input.connection?.targetBlock() ?? null;
-      if (target && isBlockActive(target)) {
-        queue.push(target);
-      }
-    }
-    const next = current.getNextBlock();
-    if (next && isBlockActive(next)) {
-      queue.push(next);
-    }
-  }
-  return false;
-}
-
 function hasActiveBodyChild(wrapper: Blockly.Block, inputName: string): boolean {
-  return subtreeHasPlayableLeaf(wrapper.getInputTargetBlock(inputName));
+  const roots = statementChain(wrapper.getInputTargetBlock(inputName)).filter(p => !p.muted).map(p => p.block);
+  return reachable(wrapper.workspace, roots).some(hasPlayableLeaf);
 }
 
 function countActiveStatementParts(firstBlock: Blockly.Block | null): number {
@@ -235,6 +202,9 @@ function matchesMission(
 
     case 'rhythm-pro':
       return connectedBlocks.some((b) => {
+        if (b.type === BLOCK_TYPES.DRUM_MACHINE || b.type === BLOCK_TYPES.PIANO_ROLL) {
+          return playableRows(b).some(row => row.steps.length === 16 || segments(row).some(s => s.weight > 1 && s.hit));
+        }
         if (hasActiveDrumHits(b)) {
           const grid = normalizeDrumGrid(b.getFieldValue('GRID'));
           if ((grid[0]?.length ?? 8) === 16) {
@@ -263,6 +233,7 @@ function matchesMission(
         connectedBlocks.some(
           (b) =>
             (b.type === BLOCK_TYPES.ROBOT_ECHO ||
+              b.type === BLOCK_TYPES.EFFECT || b.type === BLOCK_TYPES.CONTROL ||
               b.type === BLOCK_TYPES.COZY_FILTER ||
               b.type === BLOCK_TYPES.VOLUME_KNOB) &&
             hasActiveBodyChild(b, 'BODY'),

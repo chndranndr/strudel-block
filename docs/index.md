@@ -8,6 +8,8 @@ Full product requirements, user goals, non-goals, and `ADR-01` through `ADR-07` 
 
 ## Knowledge map
 
+- [Musical parity ledger](plans/strudel-parity.md) and [local sound packs](sound-packs.md).
+
 - [AGENTS.md](../AGENTS.md): concise entry point, command surface, and mandatory operating contract.
 - [prd.md](../prd.md): product specification, block taxonomy, NFRs, and architectural decision records.
 - [architecture.md](architecture.md): current implementation architecture, file inventory, and enforced dependency boundaries.

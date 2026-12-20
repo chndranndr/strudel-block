@@ -35,7 +35,7 @@ beforeAll(() => {
   registerStudioBlocks();
 });
 
-describe('Custom Blockly Fields & 12 Core Blocks', () => {
+describe('Custom Blockly Fields and Studio Blocks', () => {
   it('validates, clones, and serializes FieldDrumGrid cleanly', () => {
     const field = new FieldDrumGrid();
     expect(field.SERIALIZABLE).toBe(true);
@@ -111,7 +111,7 @@ describe('Custom Blockly Fields & 12 Core Blocks', () => {
     ]);
   });
 
-  it('round-trips starter workspace and all 12 core blocks via Blockly JSON serialization', () => {
+  it('round-trips starter workspace and all registered blocks via Blockly JSON serialization', () => {
     const ws = new Blockly.Workspace();
     Blockly.serialization.workspaces.load(INITIAL_WORKSPACE_STATE, ws);
 
@@ -136,7 +136,7 @@ describe('Custom Blockly Fields & 12 Core Blocks', () => {
       'NOTES',
     );
 
-    // Instantiate every single one of the 12 core blocks in the workspace
+    // Instantiate each registered block in the workspace
     for (const blockType of CORE_BLOCK_TYPES) {
       const b = ws.newBlock(blockType);
       expect(b.type).toBe(blockType);

@@ -1,3 +1,5 @@
+import { refreshInstrumentLabels } from './workspace/sound-library.ts';
+import { setupLibrary } from './library.ts';
 import * as Blockly from 'blockly';
 import { registerSW } from 'virtual:pwa-register';
 import './styles/theme.css';
@@ -15,6 +17,7 @@ import {
   type RecordedAudioClip,
 } from './audio/recorder.ts';
 import { setAuditionHandler } from './audio/samples.ts';
+import { workspaceToIR } from './compiler/pattern-ir.ts';
 import { formatWorkspaceCode } from './compiler/ast-to-code.ts';
 import {
   LivePatternCompiler,
@@ -223,6 +226,7 @@ function bootstrap(): void {
     theme: pastelZelosTheme,
     toolbox: STUDIO_TOOLBOX,
     trashcan: true,
+    collapse: true,
     move: {
       scrollbars: true,
       drag: true,
@@ -388,11 +392,12 @@ function bootstrap(): void {
     engine.setBpm(currentBpm);
   };
 
+  let playingScore = workspaceToIR(workspace);
   const refreshCodeDrawer = () => {
     if (codeDrawer.hidden) {
       return;
     }
-    codeOutput.textContent = formatWorkspaceCode(workspace, { bpm: currentBpm });
+    codeOutput.textContent = formatWorkspaceCode(playingScore, { bpm: currentBpm });
   };
 
   const updateUndoRedoButtons = () => {
@@ -445,15 +450,19 @@ function bootstrap(): void {
     {
       compileFn: (ws) => {
         const compileStart = nowMs();
-        const compiled = telemetry.traceSync('pattern.compile', () =>
-          compileWorkspaceToPattern(ws),
-        );
+        const compiled = telemetry.traceSync('pattern.compile', () => {
+          const score = workspaceToIR(ws);
+          const pattern = compileWorkspaceToPattern(score);
+          playingScore = score;
+          return pattern;
+        });
         const compileMs = Number(Math.max(0, nowMs() - compileStart).toFixed(3));
         telemetry.incrementMetric('compileCount');
         telemetry.setMetric('lastCompileMs', compileMs);
         return compiled;
       },
       onError: (error) => {
+        showToast(error instanceof Error ? error.message : 'Check your connected blocks.');
         telemetry.incrementMetric('compileErrorCount');
         telemetry.error('compiler', 'compile.failed', {
           message: error instanceof Error ? error.message : String(error),
@@ -557,6 +566,17 @@ function bootstrap(): void {
     }
   }
 
+  const leavePortableProject = setupLibrary({
+    capture: () => captureWorkspaceSongState(workspace, currentBpm),
+    load: song => applySongState(song.workspace, song.bpm, { saveToStorage: true }),
+    refresh: () => {
+      refreshInstrumentLabels(workspace);
+      void engine.setPattern(compiler.compileNow());
+      refreshCodeDrawer();
+    },
+    notify: showToast,
+  });
+
   resizeWorkspace();
 
   window.addEventListener('hashchange', () => {
@@ -569,6 +589,7 @@ function bootstrap(): void {
       showToast("Share link couldn't be read.");
       return;
     }
+    leavePortableProject();
     applySongState(decoded.workspace, decoded.bpm, { saveToStorage: true });
     showToast('Loaded shared song!');
   });
@@ -710,6 +731,7 @@ function bootstrap(): void {
       }
     }
 
+    leavePortableProject();
     applySongState(preset.workspace, preset.bpm, {
       presetId: preset.id,
       saveToStorage: true,
@@ -723,18 +745,22 @@ function bootstrap(): void {
   });
 
   shareButton.addEventListener('click', () => {
-    const hash = telemetry.traceSync('song.share', () => {
-      const songState = captureWorkspaceSongState(workspace, currentBpm);
-      const encodedHash = encodeSongToHash(songState);
-      const shareUrl = buildShareUrl(songState, window.location.href);
-      window.history.replaceState(null, '', encodedHash);
-      void copyTextToClipboard(shareUrl).then((copied) => {
-        showToast(copied ? 'Share link copied!' : 'Share link ready in address bar!');
+    try {
+      const hash = telemetry.traceSync('song.share', () => {
+        const songState = captureWorkspaceSongState(workspace, currentBpm);
+        const encodedHash = encodeSongToHash(songState);
+        const shareUrl = buildShareUrl(songState, window.location.href);
+        window.history.replaceState(null, '', encodedHash);
+        void copyTextToClipboard(shareUrl).then((copied) => {
+          showToast(copied ? 'Share link copied!' : 'Share link ready in address bar!');
+        });
+        return encodedHash;
       });
-      return encodedHash;
-    });
-    telemetry.incrementMetric('shareCount');
-    telemetry.info('workspace', 'song.shared', { hashLength: hash.length });
+      telemetry.incrementMetric('shareCount');
+      telemetry.info('workspace', 'song.shared', { hashLength: hash.length });
+    } catch {
+      showToast('Song too large for a link. Save a project file instead.');
+    }
   });
 
   const setCodeDrawerOpen = (open: boolean) => {

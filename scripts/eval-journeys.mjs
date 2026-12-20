@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { parityJourney, verifyRecordedPitch } from './parity-journey.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -385,6 +386,10 @@ async function main() {
         bytes: exportResult.bytes,
       });
 
+      await parityJourney(browser, session);
+      gates.push({ gate: 'journey_music_editors_and_pack_recovery', status: 'pass' });
+      const pitch = await verifyRecordedPitch(browser, session);
+      gates.push({ gate: 'journey_recorded_synth_pitch', status: 'pass', ...pitch });
       const errors = browser.getErrors();
       assert.equal(errors.consoleErrors.length, 0, `Unexpected console errors: ${errors.consoleErrors.join('; ')}`);
       assert.equal(errors.pageExceptions.length, 0, `Unexpected page exceptions: ${errors.pageExceptions.join('; ')}`);

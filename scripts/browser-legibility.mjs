@@ -229,6 +229,13 @@ export async function withStudioBrowser(session, fn) {
       }
     };
 
+    const selectDirectory = async (selector, directory) => {
+      const { root } = await send('DOM.getDocument');
+      const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector });
+      if (!nodeId || !fs.statSync(directory).isDirectory()) throw Error('Missing bank picker or folder');
+      await send('DOM.setFileInputFiles', { nodeId, files: [path.resolve(directory)] });
+    };
+
     const select = async (selector, value) => {
       const ok = await evalJs(`(() => {
         const el = document.querySelector(${JSON.stringify(selector)});
@@ -362,6 +369,7 @@ export async function withStudioBrowser(session, fn) {
       click,
       clickPoint,
       select,
+      selectDirectory,
       setOffline,
       setViewport,
       captureScreenshot,

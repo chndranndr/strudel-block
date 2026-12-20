@@ -15,6 +15,7 @@ import {
   PHASE0_DEMO_BLOCK_ID,
   createPhase0TestPattern,
   resolveSamplesBaseUrl,
+  parseLocalManifest,
 } from './samples.ts';
 
 interface MockAudioNode {
@@ -150,6 +151,10 @@ describe('Phase 0 Audio Core', () => {
     expect(fakeCyclist.start).toHaveBeenCalledTimes(1);
     expect(engine.isPlaying()).toBe(true);
 
+    // A pattern's cps event can change Cyclist's clock without touching the toolbar.
+    fakeCyclist.cps = 0.25;
+    await engine.setPattern(s('sd'));
+    expect(fakeCyclist.cps).toBe(bpmToCps(120));
     engine.stop();
     expect(fakeCyclist.stop).toHaveBeenCalledTimes(1);
     expect(engine.isPlaying()).toBe(false);
@@ -162,7 +167,7 @@ describe('Phase 0 Audio Core', () => {
     playheadBus.registerTarget('block_1', { setActiveStep });
 
     const audioOutput = vi.fn();
-    let capturedOnTrigger: CyclistOptions['onTrigger'];
+    let capturedOnSchedule: CyclistOptions['onSchedule'];
 
     const fakeCyclist = {
       started: false,
@@ -183,22 +188,22 @@ describe('Phase 0 Audio Core', () => {
       createAudioContext: () => mock.ctx,
       initStrudelAudio: async () => {},
       createCyclist: (opts) => {
-        capturedOnTrigger = opts.onTrigger;
+        capturedOnSchedule = opts.onSchedule;
         return fakeCyclist as unknown as Cyclist;
       },
     });
 
     await engine.start(createPhase0TestPattern());
-    expect(capturedOnTrigger).toBeDefined();
+    expect(capturedOnSchedule).toBeDefined();
     expect(playheadBus.isRunning()).toBe(true);
 
-    const playheadHap = pure({ _playhead: { blockId: 'block_1', step: 5 } }).queryArc(
+    const playheadHap = pure({ _playhead: { blockId: 'block_1', step: 5 } }).fast(8).queryArc(
       0,
       1,
     )[0] as Hap;
     const soundHap = s('bd').queryArc(0, 1)[0] as Hap;
 
-    capturedOnTrigger!(playheadHap, 0.08, 0.25, 0.5, 2.5);
+    capturedOnSchedule!(playheadHap, 2.5, 0.5);
     expect(audioOutput).not.toHaveBeenCalled();
     expect(playheadBus.getPendingTicks()).toEqual([
       { blockId: 'block_1', step: 5, targetTime: 2.5, endTime: 2.75 },
@@ -210,9 +215,9 @@ describe('Phase 0 Audio Core', () => {
     expect(setActiveStep).toHaveBeenCalledWith(5);
     expect(playheadBus.getLatestStep('block_1')).toBe(5);
 
-    capturedOnTrigger!(soundHap, 0.08, 0.25, 0.5, 2.75);
+    capturedOnSchedule!(soundHap, 2.75, 0.5);
     expect(audioOutput).toHaveBeenCalledTimes(1);
-    expect(audioOutput).toHaveBeenCalledWith(soundHap, 0.08, 0.25, 0.5, 2.75);
+    expect(audioOutput).toHaveBeenCalledWith(soundHap, 2.75, 0.5);
 
     engine.stop();
     expect(playheadBus.isRunning()).toBe(false);
@@ -281,10 +286,9 @@ describe('Phase 0 Audio Core', () => {
     expect(mock.resume).toHaveBeenCalled();
     expect(engine.getSafetyBus()).not.toBeNull();
     expect(audioOutput).toHaveBeenCalledTimes(1);
-    const [hap, deadline, duration, cps, targetTime] = audioOutput.mock.calls[0]!;
+    const [hap, targetTime, cps] = audioOutput.mock.calls[0]!;
     expect(hap.value).toEqual({ s: 'toy_piano', note: 'e4', velocity: 0.85 });
-    expect(deadline).toBe(0.015);
-    expect(duration).toBe(0.35);
+    expect(Number(hap.duration) / cps).toBeCloseTo(0.35);
     expect(cps).toBe(bpmToCps(120));
     expect(targetTime).toBeCloseTo(1.265, 5);
   });
@@ -310,7 +314,7 @@ describe('Phase 0 Audio Core', () => {
     const playheadBus = new PlayheadBus({ documentRef: null });
     const audioOutput = vi.fn();
     const playMetronomeClick = vi.fn();
-    let capturedOnTrigger: CyclistOptions['onTrigger'];
+    let capturedOnSchedule: CyclistOptions['onSchedule'];
 
     const fakeCyclist = {
       started: false,
@@ -334,7 +338,7 @@ describe('Phase 0 Audio Core', () => {
       createAudioContext: () => mock.ctx,
       initStrudelAudio: async () => {},
       createCyclist: (opts) => {
-        capturedOnTrigger = opts.onTrigger;
+        capturedOnSchedule = opts.onSchedule;
         return fakeCyclist as unknown as Cyclist;
       },
     });
@@ -357,7 +361,7 @@ describe('Phase 0 Audio Core', () => {
 
     // Triggering _metronome hap invokes playMetronomeClick & PlayheadBus, never audioOutput
     const beat0Hap = createMetronomePattern().queryArc(0, 0.25)[0] as Hap;
-    capturedOnTrigger!(beat0Hap, 0.08, 0.5, 0.5, 2.0);
+    capturedOnSchedule!(beat0Hap, 2.0, 0.5);
     expect(audioOutput).not.toHaveBeenCalled();
     expect(playMetronomeClick).toHaveBeenCalledTimes(1);
     expect(playMetronomeClick).toHaveBeenCalledWith(
@@ -526,4 +530,13 @@ describe('Phase 0 Audio Core', () => {
     expect(oscs[0]!.disconnect).toHaveBeenCalled();
     expect(gains[0]!.disconnect).toHaveBeenCalled();
   });
+});
+
+it('rejects foreign paths and base overrides before registration or preloading', () => {
+  const manifest = { bd: ['bd.wav'], piano: { c4: ['piano_c4.wav'] } };
+  expect(parseLocalManifest(manifest)).toEqual(manifest);
+  for (const raw of [null, [], { _base: 'remote' }, { bd: ['../bd.wav'] },
+    { bd: ['//host/bd.wav'] }, { piano: { _base: 'other' } }, { invalid: { c4: [42] } }]) {
+    expect(() => parseLocalManifest(raw)).toThrow();
+  }
 });

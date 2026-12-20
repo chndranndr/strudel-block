@@ -28,6 +28,10 @@ Create a playful, pastel, zero-typing web studio that wraps the Strudel live-cod
 
 ---
 
+### Post-MVP musical extensions
+
+Phases 3.5–3.9 add a single expandable toolbox, typed parameter blocks and a visual wave editor. Local validated packs and portable project files extend v1 persistence. Missing sounds use a marked fallback and retain original IDs. Copied code and WAV follow playback. See the [implementation ledger](docs/plans/strudel-parity.md) for evidence and release gaps.
+
 ## 2. Core Features & Functional Requirements
 
 ### 2.1 Starter Block Taxonomy (12 Core Blocks)
@@ -271,7 +275,7 @@ public/
 * Author 4 starter presets (`presets.ts`) showcasing drums, melodies, layering, and effects.
 * Build `ast-to-code.ts` and the collapsible read-only "Peek at Code" drawer with explicit rest tokens (`~`).
 * Add `vite-plugin-pwa` Service Worker caching for offline classroom/tablet support and deploy to static hosting.
-* **Exit Criteria:** Shared URLs recreate identical songs across browsers, the app loads and plays completely offline after first visit, and Playwright E2E smoke tests pass.
+* **Exit Criteria:** Shared URLs preserve the song and requested sound IDs across browsers. Matching sound requires the same local packs, the app loads and plays completely offline after first visit, and Playwright E2E smoke tests pass.
 
 ### Key Technical Risks & Mitigations
 
