@@ -75,7 +75,6 @@ function createWavBuffer(
   const buffer = new ArrayBuffer(44 + dataBytes);
   const view = new DataView(buffer);
 
-  // RIFF header
   writeAscii(view, 0, 'RIFF');
   view.setUint32(4, 36 + dataBytes, true);
   writeAscii(view, 8, 'WAVE');
@@ -90,7 +89,6 @@ function createWavBuffer(
   view.setUint16(32, blockAlign, true);
   view.setUint16(34, bytesPerSample * 8, true);
 
-  // data chunk
   writeAscii(view, 36, 'data');
   view.setUint32(40, dataBytes, true);
 
@@ -252,12 +250,10 @@ export class AudioClipRecorder {
     try {
       session.captureNode.disconnect();
     } catch {
-      // Ignore disconnect cleanup error
     }
     try {
       session.silentGain.disconnect();
     } catch {
-      // Ignore disconnect cleanup error
     }
 
     const left = mergeFloat32Chunks(session.leftChunks, session.frameCount);

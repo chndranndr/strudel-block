@@ -101,7 +101,6 @@ describe('Persistence & URL Hash Sharing', () => {
     expect(decodeSongFromHash('#s=eJz_corrupt_bytes')).toBeNull();
     expect(decodeSongFromHash('#s=' + 'a'.repeat(20_000))).toBeNull();
 
-    // Valid compressed JSON with unknown block type
     const malicious = {
       v: 1,
       bpm: 120,
@@ -114,7 +113,6 @@ describe('Persistence & URL Hash Sharing', () => {
     };
     expect(() => encodeSongToHash(malicious as unknown as StoredSongState)).toThrow();
 
-    // Also test direct hash payload bypassing encodeSongToHash
     expect(
       decodeSongFromHash(
         buildRawHash({
@@ -161,11 +159,9 @@ describe('Persistence & URL Hash Sharing', () => {
     const loaded = loadSongFromLocalStorage(mem);
     expect(loaded).toEqual({ v: 2, bpm: preset.bpm, workspace: preset.workspace });
 
-    // Corrupt localStorage value returns null
     mem.store.set(STORAGE_KEY, '{corrupt json');
     expect(loadSongFromLocalStorage(mem)).toBeNull();
 
-    // QuotaExceededError returns false instead of throwing
     const throwingStorage: StorageLike = {
       getItem: () => null,
       setItem: () => {
@@ -196,7 +192,6 @@ describe('Persistence & URL Hash Sharing', () => {
       getBpm: () => bpm,
     });
 
-    // Editing a block field triggers debounced autosave after 500ms
     fx.setFieldValue('cat', 'SOUND');
     vi.advanceTimersByTime(0);
     expect(mem.getItem(STORAGE_KEY)).toBeNull();
@@ -232,7 +227,6 @@ describe('Persistence & URL Hash Sharing', () => {
     expect(mem.getItem(LATENCY_OFFSET_STORAGE_KEY)).toBe('90');
     expect(loadLatencyOffsetMs(mem)).toBe(90);
 
-    // Clamps out-of-range inputs when saving or restoring corrupted entries
     expect(saveLatencyOffsetMs(400, mem)).toBe(true);
     expect(loadLatencyOffsetMs(mem)).toBe(250);
 

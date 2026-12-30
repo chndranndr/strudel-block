@@ -1,5 +1,3 @@
-/* Touch-friendly pastel styles for DropDownDiv custom field editors */
-
 body .blocklyDropDownDiv {
   border-radius: 16px;
   border-width: 2px;
@@ -126,8 +124,6 @@ body .blocklyDropDownContent {
 .dropdown-btn-primary:hover {
   filter: brightness(0.95);
 }
-
-/* FieldDrumGrid editor */
 
 .drum-grid-editor {
   padding: 12px 14px;
@@ -261,8 +257,6 @@ body .blocklyDropDownContent {
 .drum-grid-editor.is-sixteenth .drum-pad {
   border-radius: 8px;
 }
-
-/* FieldMiniPiano editor */
 
 .mini-piano-editor {
   padding: 12px 14px;

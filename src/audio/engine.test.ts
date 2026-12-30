@@ -209,7 +209,6 @@ describe('Phase 0 Audio Core', () => {
       { blockId: 'block_1', step: 5, targetTime: 2.5, endTime: 2.75 },
     ]);
 
-    // Buffered until visualNow reaches targetTime
     expect(setActiveStep).not.toHaveBeenCalled();
     playheadBus.drain(2.5);
     expect(setActiveStep).toHaveBeenCalledWith(5);
@@ -346,7 +345,6 @@ describe('Phase 0 Audio Core', () => {
     expect(engine.isMetronomeEnabled()).toBe(false);
     expect(engine.getState().metronome).toBe(false);
 
-    // Enable metronome before starting -> plays solo metronome clicks
     expect(await engine.toggleMetronome()).toBe(true);
     expect(engine.getState().metronome).toBe(true);
 
@@ -359,7 +357,6 @@ describe('Phase 0 Audio Core', () => {
         .map((h) => h.value._metronome?.beat),
     ).toEqual([0, 1, 2, 3]);
 
-    // Triggering _metronome hap invokes playMetronomeClick & PlayheadBus, never audioOutput
     const beat0Hap = createMetronomePattern().queryArc(0, 0.25)[0] as Hap;
     capturedOnSchedule!(beat0Hap, 2.0, 0.5);
     expect(audioOutput).not.toHaveBeenCalled();
@@ -374,7 +371,6 @@ describe('Phase 0 Audio Core', () => {
     playheadBus.drain(2.0);
     expect(playheadBus.getLatestStep(METRONOME_PLAYHEAD_ID)).toBe(0);
 
-    // Stacking user pattern preserves both user pattern and metronome while enabled
     const userPat = createPhase0TestPattern();
     await engine.setPattern(userPat);
     const stackedHaps = (fakeCyclist.pattern as typeof userPat)
@@ -383,7 +379,6 @@ describe('Phase 0 Audio Core', () => {
     expect(stackedHaps.some((h) => Boolean(h.value._metronome))).toBe(true);
     expect(stackedHaps.some((h) => h.value.s === 'bd')).toBe(true);
 
-    // Turning metronome off restores the exact userPattern reference
     await engine.setMetronomeEnabled(false);
     expect(engine.getState().metronome).toBe(false);
     expect(fakeCyclist.pattern).toBe(userPat);

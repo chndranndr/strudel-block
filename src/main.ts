@@ -70,7 +70,6 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Fall back to execCommand below
     }
   }
 

@@ -93,7 +93,6 @@ export function resolveSamplesBaseUrl(baseUri?: string): string {
     try {
       return new URL('samples/', candidate).pathname;
     } catch {
-      // Fall through to build-time BASE_URL
     }
   }
 
