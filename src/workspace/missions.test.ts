@@ -50,7 +50,6 @@ describe('Phase 4 Guided Missions Evaluator', () => {
     attachInput(ws.newBlock(BLOCK_TYPES.SPEED_MODIFIER), 'BODY', createActiveDrums(ws));
     createActiveMelody(ws);
 
-    // Connected song_root containing only an empty drum grid, empty melody, and disabled effect
     const root = createRoot(ws);
     const emptyDrums = ws.newBlock(BLOCK_TYPES.DRUM_GRID);
     emptyDrums.setFieldValue(
@@ -92,7 +91,6 @@ describe('Phase 4 Guided Missions Evaluator', () => {
     attachInput(root, 'TRACKS', speed);
     attachNext(speed, order);
 
-    // Play One After Another only has 1 part so far -> storyteller not yet matched
     const partial = evaluateMissions(ws);
     const findStatus = (list: typeof partial, id: MissionId) =>
       list.find((m) => m.definition.id === id)!;
@@ -101,14 +99,12 @@ describe('Phase 4 Guided Missions Evaluator', () => {
     expect(findStatus(partial, 'speed-wizard').matchedNow).toBe(true);
     expect(findStatus(partial, 'storyteller').matchedNow).toBe(false);
 
-    // Add second part inside Play One After Another -> storyteller matches
     attachNext(melodyA, createActiveMelody(ws, ['g4', 'e4', 'c4', '~']));
     const full = evaluateMissions(ws);
     expect(findStatus(full, 'storyteller').matchedNow).toBe(true);
   });
 
   it('evaluates Rhythm Pro, Surprise Twist, and Studio Producer and retains prior badges', () => {
-    // 1. Rhythm Pro via sustained Hold ('-') following a note
     const holdWs = new Blockly.Workspace();
     const root1 = createRoot(holdWs);
     attachInput(root1, 'TRACKS', createActiveMelody(holdWs, ['c4', '-', 'e4', '~']));
@@ -117,7 +113,6 @@ describe('Phase 4 Guided Missions Evaluator', () => {
     );
     expect(holdStatus?.matchedNow).toBe(true);
 
-    // 2. Rhythm Pro via 1/16 drum grid + Surprise Twist + Studio Producer
     const ws2 = new Blockly.Workspace();
     const root2 = createRoot(ws2);
     const drums16 = createActiveDrums(ws2, 16);

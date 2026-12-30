@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { verifyAutosaveRecovery } from './autosave-journey.mjs';
 import { parityJourney, verifyRecordedPitch } from './parity-journey.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,7 +40,6 @@ async function main() {
 
   const gates = [];
 
-  // Gate 1: Offline bundle and sample budget
   const distBytes = dirSizeBytes(distDir);
   assert.ok(distBytes < 5 * 1024 * 1024, `dist/ size ${distBytes} exceeds 5 MB NFR`);
   const sampleManifest = JSON.parse(fs.readFileSync(path.join(distDir, 'samples', 'manifest.json'), 'utf8'));
@@ -54,7 +54,6 @@ async function main() {
     sampleCount: sampleFiles.length,
   });
 
-  // Gate 2: Concurrent workspace isolation
   const isoResult = await testConcurrentIsolation(rootDir);
   gates.push({
     gate: 'workspace_isolation',
@@ -62,10 +61,8 @@ async function main() {
     ports: [isoResult.s1.port, isoResult.s2.port],
   });
 
-  // Gates 3-8: Live browser critical journeys via headless CDP
   await withIsolatedSession({ rootDir, mode: 'static', idPrefix: 'eval' }, async (session) => {
     await withStudioBrowser(session, async (browser) => {
-      // Journey 1: Boot, Starter Workspace, Health, Accessibility
       await browser.navigate(session.url);
       await browser.waitFor('document.documentElement.dataset.studioHealth === "ready"', 10000);
       await browser.waitFor('document.querySelectorAll("#blockly-container svg.blocklySvg .blocklyBlockCanvas g.blocklyDraggable").length >= 3', 10000);
@@ -85,7 +82,6 @@ async function main() {
         blockCount: telemetry1.domHealth.blockCount,
       });
 
-      // Journey 2: Peek at Code (1-to-1 explicit rests, zero stepTicks telemetry)
       await browser.click('#btn-code-drawer');
       await browser.waitFor('document.getElementById("code-drawer")?.hidden === false', 5000);
       const code1 = await browser.evalJs('document.getElementById("code-drawer-output")?.textContent ?? ""');
@@ -99,7 +95,6 @@ async function main() {
       assert.equal(code1.includes('stepTicks'), false, 'Peek code must never leak stepTicks');
       gates.push({ gate: 'journey_peek_at_code', status: 'pass' });
 
-      // Journey 3: Preset Switching & Live Sync (clean initial preset -> no confirm dialog)
       await browser.select('#preset-select', '8bit-adventure');
       await browser.waitFor('document.getElementById("tempo-readout")?.textContent?.trim() === "136 BPM"', 5000);
       const code8Bit = await browser.evalJs('document.getElementById("code-drawer-output")?.textContent ?? ""');
@@ -110,7 +105,6 @@ async function main() {
       assert.ok(telemetry3.snapshot.metrics.presetLoadCount >= 1, 'presetLoadCount must increment');
       gates.push({ gate: 'journey_preset_switch', status: 'pass', bpm: 136 });
 
-      // Journey 4: Share URL Compression & Reload Round-Trip
       await browser.click('#btn-share');
       await browser.waitFor('window.location.hash.startsWith("#s=")', 5000);
       const shareHash = await browser.evalJs('window.location.hash');
@@ -132,7 +126,6 @@ async function main() {
       assert.ok(reloadedCode.includes('chiptune') && reloadedCode.includes('laser'), 'Shared URL reload must preserve song blocks');
       gates.push({ gate: 'journey_share_roundtrip', status: 'pass', hashLength: shareHash.length });
 
-      // Journey 5: Play/Stop Transport, Metronome & Ear-Safety Limiter
       await browser.click('#btn-metronome');
       await browser.waitFor('document.getElementById("btn-metronome")?.getAttribute("aria-pressed") === "true"', 5000);
       await browser.click('#btn-play-stop');
@@ -170,7 +163,6 @@ async function main() {
         audioState: playingInfo.health?.audioState,
       });
 
-      // Journey 6: Bluetooth Sync Offset Control & Persistence
       await browser.click('#btn-sync');
       await browser.waitFor('document.getElementById("sync-popover")?.hidden === false', 5000);
       await browser.evalJs(`(() => {
@@ -187,7 +179,6 @@ async function main() {
       await browser.waitFor('document.getElementById("sync-popover")?.hidden === true', 5000);
       gates.push({ gate: 'journey_bluetooth_sync_offset', status: 'pass' });
 
-      // Journey 7: Visual legibility screenshot capture (clean desktop 1280x840)
       const shotPath = path.join(session.artifactsDir, 'eval-studio.png');
       const shot = await browser.captureScreenshot(shotPath);
       const pngHeader = fs.readFileSync(shot.path).subarray(0, 4).toString('hex');
@@ -198,7 +189,6 @@ async function main() {
         bytes: shot.bytes,
       });
 
-      // Journey 8: Custom Field Editing (DropDownDiv 1/16 resolution + pad toggle + live Peek & autosave)
       // Pick first drum grid block's SVG field (width ~148px) using real pointer events
       await browser.clickPoint('#blockly-container svg.blocklySvg .blocklyEditableField rect[width="148"]');
       await browser.waitFor('Boolean(document.querySelector(".blocklyDropDownDiv .drum-grid-editor"))', 5000);
@@ -216,7 +206,6 @@ async function main() {
       assert.equal(editorCheck.clippedBottom, false, '1/16 Drum Beat popup must fit inside DropDownContent');
       assert.ok(editorCheck.padHeight >= 44, `1/16 drum pad height (${editorCheck.padHeight}) must be >= 44px`);
 
-      // Switch to 1/4 resolution cleanly, toggle kick step 1, verify Peek code + autosave update
       await browser.click('.drum-grid-editor .resolution-btn[aria-label*="4 steps"]');
       await browser.waitFor('document.querySelectorAll(".drum-grid-editor .drum-pad").length === 12', 5000);
       await browser.clickPoint('.drum-grid-editor .drum-pad[data-row="0"][data-col="1"]');
@@ -226,7 +215,6 @@ async function main() {
       await browser.waitFor('Boolean(localStorage.getItem("strudel-block-studio:workspace:v1"))', 5000);
       gates.push({ gate: 'journey_custom_field_editing', status: 'pass' });
 
-      // Journey 9: Tablet Viewport (768x1024) Layout & Overlay Drawer Check
       await browser.setViewport(768, 1024, true);
       await browser.evalJs('window.dispatchEvent(new Event("resize"))');
       await browser.waitFor('window.innerWidth === 768', 5000);
@@ -255,7 +243,6 @@ async function main() {
       await browser.evalJs('window.dispatchEvent(new Event("resize"))');
       gates.push({ gate: 'journey_tablet_viewport', status: 'pass' });
 
-      // Journey 10: Malformed #s= Share Hash Recovery
       await browser.navigate('about:blank');
       await browser.navigate(`${session.url}#s=corrupt_not_valid_base64!!`);
       await browser.waitFor('document.documentElement.dataset.studioHealth === "ready"', 10000);
@@ -265,7 +252,6 @@ async function main() {
       assert.ok(recoveredBlocks >= 3, 'Workspace must recover cleanly on malformed #s= link');
       gates.push({ gate: 'journey_malformed_share_recovery', status: 'pass' });
 
-      // Journey 11: True Offline PWA Reload & Playback Verification
       await browser.navigate(session.url);
       await browser.waitFor('document.documentElement.dataset.studioHealth === "ready"', 10000);
       await browser.waitFor(
@@ -298,7 +284,6 @@ async function main() {
       }
       gates.push({ gate: 'journey_offline_pwa', status: 'pass' });
 
-      // Journey 12: Phase 4 Guided Missions Drawer, Progress & Celebrations
       await browser.click('#btn-code-drawer');
       await browser.waitFor('document.getElementById("code-drawer")?.hidden === false', 5000);
       await browser.click('#btn-missions');
@@ -321,7 +306,6 @@ async function main() {
       );
       assert.equal(rhythmProBefore, false, 'Rhythm Pro must be incomplete while Drum Beat is 1/4');
 
-      // Edit drum grid to trigger live completion of Rhythm Pro (1/16)
       await browser.clickPoint('#blockly-container svg.blocklySvg .blocklyEditableField rect[width="148"]');
       await browser.waitFor('Boolean(document.querySelector(".blocklyDropDownDiv .drum-grid-editor"))', 5000);
       await browser.click('.drum-grid-editor .resolution-btn[aria-label*="16 steps"]');
@@ -356,7 +340,6 @@ async function main() {
         earnedBadge: missionsCompletedState.badge,
       });
 
-      // Journey 13: Offline Post-Limiter WAV Audio Clip Export
       await browser.click('#btn-export-wav');
       await browser.waitFor('document.getElementById("btn-export-wav")?.getAttribute("aria-pressed") === "true"', 10000);
       await new Promise((r) => setTimeout(r, 300));
@@ -390,6 +373,8 @@ async function main() {
       gates.push({ gate: 'journey_music_editors_and_pack_recovery', status: 'pass' });
       const pitch = await verifyRecordedPitch(browser, session);
       gates.push({ gate: 'journey_recorded_synth_pitch', status: 'pass', ...pitch });
+      await verifyAutosaveRecovery(browser, session);
+      gates.push({ gate: 'journey_autosave_failure_export_retry', status: 'pass' });
       const errors = browser.getErrors();
       assert.equal(errors.consoleErrors.length, 0, `Unexpected console errors: ${errors.consoleErrors.join('; ')}`);
       assert.equal(errors.pageExceptions.length, 0, `Unexpected page exceptions: ${errors.pageExceptions.join('; ')}`);
@@ -398,7 +383,6 @@ async function main() {
     });
   });
 
-  // Final Gate: Quality scorecard & gap ledger verification
   const qualityDoc = fs.readFileSync(path.join(rootDir, 'docs', 'quality.md'), 'utf8');
   assert.ok(qualityDoc.includes('Verification scorecard') && qualityDoc.includes('Technical debt'), 'docs/quality.md must contain scorecard and debt ledger');
   gates.push({ gate: 'quality_scorecard_ledger', status: 'pass' });

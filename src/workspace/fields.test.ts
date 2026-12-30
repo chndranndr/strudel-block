@@ -136,7 +136,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
       'NOTES',
     );
 
-    // Instantiate each registered block in the workspace
     for (const blockType of CORE_BLOCK_TYPES) {
       const b = ws.newBlock(blockType);
       expect(b.type).toBe(blockType);
@@ -235,7 +234,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
       expect(drumField.getActiveStep()).toBe(2);
       drumField.setActiveStep(null);
 
-      // Attach mock SVGGElement roots and run initView()
       const drumGroup = createMockSvgEl('g');
       const melodyGroup = createMockSvgEl('g');
       const flyoutGroup = createMockSvgEl('g');
@@ -262,7 +260,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
       const flyoutPlayhead = flyoutGroup.children[flyoutGroup.children.length - 1]!;
       const markerPlayhead = markerGroup.children[markerGroup.children.length - 1]!;
 
-      // Live workspace blocks are driven by PlayheadBus ticks
       bus.enqueueTick({ blockId: drumBlock.id, step: 0, targetTime: 1.0, endTime: 1.5 });
       bus.enqueueTick({ blockId: melodyBlock.id, step: 4, targetTime: 1.0, endTime: 1.5 });
       bus.enqueueTick({ blockId: flyoutBlock.id, step: 3, targetTime: 1.0, endTime: 1.5 });
@@ -278,18 +275,15 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
       );
       expect(melodyPlayhead.attributes.opacity).toBe('1');
 
-      // Flyout & insertion marker blocks remain unregistered / inactive
       expect(flyoutField.getActiveStep()).toBeNull();
       expect(flyoutPlayhead.attributes.opacity).toBe('0');
       expect(markerField.getActiveStep()).toBeNull();
       expect(markerPlayhead.attributes.opacity).toBe('0');
 
-      // Dirty-check: repeating the same step does not re-mutate SVG attributes
       drumPlayhead.setAttribute.mockClear();
       drumField.setActiveStep(0);
       expect(drumPlayhead.setAttribute).not.toHaveBeenCalled();
 
-      // Step 7 translation & out-of-range clamping to null
       drumField.setActiveStep(7);
       expect(drumPlayhead.attributes.transform).toBe(
         `translate(${getDrumPlayheadTranslateX(7)}, 0)`,
@@ -313,7 +307,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
       drumBlock.dispose(false);
       melodyBlock.dispose(false);
 
-      // Disposing unregisters live block targets from PlayheadBus
       bus.enqueueTick({ blockId: drumBlock.id, step: 2, targetTime: 2.0, endTime: 2.5 });
       bus.drain(2.0);
       expect(drumField.getActiveStep()).toBeNull();
@@ -332,7 +325,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
     expect(formatNoteLabel(HOLD_TOKEN)).toBe('—');
     expect(formatNoteLabel(REST_TOKEN)).toBe('~');
 
-    // Uniform 2, 4, and 16 step drum grids normalize cleanly without padding to 8
     const quarterGrid = [
       [1, 0, 1, 0],
       [0, 1, 0, 1],
@@ -355,7 +347,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
       [1, 1],
     ]);
 
-    // Melody normalization & upsampling converts notes into trailing Hold ('-') tokens
     const halfMelody = ['c4', 'e4'];
     expect(normalizeMelodyNotes(halfMelody)).toEqual(['c4', 'e4']);
     const quarterMelody = resampleMelodyNotes(halfMelody, 4);
@@ -373,7 +364,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
     ]);
     expect(resampleMelodyNotes(sixteenWithRests, 4)).toEqual(['c4', '-', '~', 'g4']);
 
-    // Serialize & restore 16-step drum_grid, 4-step melody with holds, and sound_fx RATE
     const ws = new Blockly.Workspace();
     const drumBlock = ws.newBlock(BLOCK_TYPES.DRUM_GRID);
     drumBlock.setFieldValue(sixteenGrid, 'GRID');
@@ -484,7 +474,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
         16,
       );
 
-      // Playhead moves cleanly to step 15 on both 16-step fields
       bus.enqueueTick({ blockId: drumBlock.id, step: 15, targetTime: 1.0, endTime: 1.125 });
       bus.enqueueTick({ blockId: melodyBlock.id, step: 15, targetTime: 1.0, endTime: 1.125 });
       bus.drain(1.0);
@@ -504,7 +493,6 @@ describe('Custom Blockly Fields and Studio Blocks', () => {
         `translate(${getPianoPlayheadTranslateX(15, 16)}, 0)`,
       );
 
-      // Switching down to 2 steps clamps invalid old step cleanly
       drumField.setValue(resampleDrumGrid(sixteenGrid, 2), false);
       expect(drumField.getActiveStep()).toBeNull();
       expect(drumContentGroup.children.filter((c) => c.tagName === 'circle')).toHaveLength(

@@ -51,7 +51,6 @@ export function stripCommentsPreservingLines(code) {
       out += ch === '\n' ? '\n' : ' ';
       i += 1;
     } else {
-      // inside string or template literal
       out += ch;
       if (ch === '\\' && i + 1 < code.length) {
         out += code[i + 1];

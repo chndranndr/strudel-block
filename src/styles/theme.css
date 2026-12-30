@@ -38,6 +38,16 @@ body {
   height: 100dvh;
 }
 
+.autosave-warning:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  color: #543600;
+  background: #fff0c5;
+}
+
 .studio-toolbar {
   display: flex;
   flex-wrap: wrap;

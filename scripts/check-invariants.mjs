@@ -210,7 +210,6 @@ export function checkDomainInvariants(ctx) {
     distTotalBytes = null,
   } = ctx;
 
-  // 1. Sample manifest and binary verification
   let manifestKeys = new Set();
   if (!manifestJson || typeof manifestJson !== 'object') {
     violations.push({
@@ -232,7 +231,6 @@ export function checkDomainInvariants(ctx) {
     }
   }
 
-  // 2. Instrument, FX, and Drum sounds present in manifest
   const drumRowMatch = /export const DRUM_ROW_SOUNDS\s*=\s*\[([^\]]+)\]/m.exec(drumGridSource);
   if (drumRowMatch) {
     const sounds = [...drumRowMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
@@ -270,7 +268,6 @@ export function checkDomainInvariants(ctx) {
     }
   }
 
-  // 3. BLOCK_TYPES parity across toolbox, ast-to-pattern, and ast-to-code
   const blockTypesMatch = /export const BLOCK_TYPES\s*=\s*\{([\s\S]*?)\}\s*as const/m.exec(blocksSource);
   const toolboxMatch = /export const STUDIO_TOOLBOX[\s\S]*$/m.exec(blocksSource);
   if (!blockTypesMatch || !toolboxMatch) {
@@ -306,7 +303,6 @@ export function checkDomainInvariants(ctx) {
     }
   }
 
-  // 4. Ear-safety limiter config invariants
   const limiterMatch = /export const MASTER_LIMITER_CONFIG\s*=\s*\{([\s\S]*?)\}/m.exec(engineSource);
   if (!limiterMatch) {
     violations.push({
@@ -343,7 +339,6 @@ export function checkDomainInvariants(ctx) {
     }
   }
 
-  // 5. Speed multiplier clamp bounds
   const minSpeed = Number(/MIN_SPEED_MULTIPLIER\s*=\s*(\d+(?:\.\d+)?)/.exec(astToPatternSource)?.[1]);
   const maxSpeed = Number(/MAX_SPEED_MULTIPLIER\s*=\s*(\d+(?:\.\d+)?)/.exec(astToPatternSource)?.[1]);
   if (!Number.isFinite(minSpeed) || minSpeed < 0.25) {
@@ -361,7 +356,6 @@ export function checkDomainInvariants(ctx) {
     });
   }
 
-  // 6. Asset and bundle size budgets
   if (samplesTotalBytes > MAX_SAMPLES_BYTES) {
     violations.push({
       file: 'public/samples',
