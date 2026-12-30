@@ -11,20 +11,36 @@ export async function verifyAutosaveRecovery(browser, session) {
   })()`);
 
   const ready = 'document.documentElement.dataset.studioHealth === "ready"';
-  const metrics = () => browser.evalJs(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const metrics = `(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const host = rect('#blockly-container');
-    resolve({
-      hostHeight: host.height, hostBottom: host.bottom, svgHeight: rect('#blockly-container svg.blocklySvg').height,
+    return {
+      hostTop: host.top, hostHeight: host.height, hostBottom: host.bottom,
+      toolbarBottom: rect('.studio-toolbar').bottom, warningHeight: ${warning}.getBoundingClientRect().height,
+      warningHidden: ${warning}.hidden, svgHeight: rect('#blockly-container svg.blocklySvg').height,
       scrollbarBottom: rect('.blocklyMainWorkspaceScrollbar.blocklyScrollbarHorizontal').bottom,
       trashBottom: rect('.blocklyTrash').bottom, viewportHeight: innerHeight,
-    });
-  })))`);
-  const assertFit = (m) => {
-    assert.equal(m.viewportHeight, 1024);
-    assert.ok(Math.abs(m.hostHeight - m.svgHeight) <= 1, JSON.stringify(m));
-    const bottom = Math.min(m.hostBottom, m.viewportHeight) + 1;
-    assert.ok(m.scrollbarBottom <= bottom && m.trashBottom <= bottom, JSON.stringify(m));
+    };
+  })()`;
+  const fittedLayout = async (warningVisible) => {
+    // A different BPM can legitimately wrap the responsive toolbar onto another row.
+    // Wait for the SVG and controls to fit the actual remaining layout, not a previous height.
+    try {
+      return await browser.waitFor(`(() => {
+        const m = ${metrics};
+        const close = (a, b) => Math.abs(a - b) <= 1;
+        return m.viewportHeight === 1024 && m.warningHidden === ${!warningVisible}
+          && (${warningVisible} ? m.warningHeight > 0 : m.warningHeight === 0)
+          && close(m.hostTop, m.toolbarBottom + m.warningHeight)
+          && close(m.hostBottom, m.viewportHeight)
+          && close(m.hostHeight, m.svgHeight)
+          && m.scrollbarBottom <= m.hostBottom + 1 && m.trashBottom <= m.hostBottom + 1
+          && m.scrollbarBottom <= m.viewportHeight + 1 && m.trashBottom <= m.viewportHeight + 1
+          && m;
+      })()`, 5000);
+    } catch (error) {
+      throw new Error(`Workspace did not fit with autosave warning ${warningVisible ? 'visible' : 'hidden'}: ${JSON.stringify(await browser.evalJs(metrics))}`, { cause: error });
+    }
   };
   await browser.setViewport(768, 1024, true);
   const editorUrl = session.url + '?journey=autosave';
@@ -44,8 +60,7 @@ export async function verifyAutosaveRecovery(browser, session) {
   await browser.navigate(copied);
   await browser.waitFor(ready);
   assert.equal(await browser.evalJs('location.href'), copied, 'Unchanged import must keep its share link');
-  const initial = await metrics();
-  assertFit(initial);
+  await fittedLayout(false);
   const previous = await browser.evalJs(`localStorage.getItem(${key})`);
   await browser.evalJs(`(() => {
     const write = Storage.prototype.setItem;
@@ -66,9 +81,7 @@ export async function verifyAutosaveRecovery(browser, session) {
   try {
     await setTempo(120);
     await browser.waitFor(`${warning}.getClientRects().length > 0`);
-    const failed = await metrics();
-    assert.ok(failed.hostHeight < initial.hostHeight, 'Showing the warning must consume layout space');
-    assertFit(failed);
+    await fittedLayout(true);
     assert.equal(await browser.evalJs('location.href'), copied, 'Failed saves must leave the share URL intact');
     assert.equal(await browser.evalJs(`localStorage.getItem(${key})`), previous);
     assert.equal(await browser.evalJs('document.getElementById("tempo-slider").value'), '120');
@@ -89,9 +102,7 @@ export async function verifyAutosaveRecovery(browser, session) {
   await browser.click('#btn-retry-autosave');
   await browser.waitFor(`${warning}.hidden && ${saved}?.bpm === 126`);
   assert.match(await browser.evalJs('document.getElementById("studio-toast").textContent'), /changes saved/i);
-  const restored = await metrics();
-  assertFit(restored);
-  assert.equal(restored.hostHeight, initial.hostHeight);
+  await fittedLayout(false);
   const current = await browser.evalJs('location.href');
   assert.equal(current, editorUrl, 'Only the stale snapshot fragment should be removed');
   await browser.navigate('about:blank');
