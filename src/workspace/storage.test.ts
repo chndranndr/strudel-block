@@ -180,6 +180,46 @@ describe('Persistence & URL Hash Sharing', () => {
     ).toBe(false);
   });
 
+  it.each(['QuotaExceededError', 'SecurityError'])(
+    'reports failed %s saves without losing the last good state or current edits',
+    (errorName) => {
+      const ws = new Blockly.Workspace();
+      const fx = ws.newBlock(BLOCK_TYPES.SOUND_FX);
+      const storage = createMemoryStorage();
+      const onSaved = vi.fn();
+      const onSaveFailed = vi.fn();
+      let bpm = 80;
+      const saver = new WorkspaceAutosaver(ws, {
+        storage, getBpm: () => bpm, onSaved, onSaveFailed,
+      });
+      try {
+        expect(saver.saveNow()?.bpm).toBe(80);
+        const previous = storage.getItem(STORAGE_KEY);
+        bpm = 120;
+        fx.setFieldValue('cat', 'SOUND');
+        vi.spyOn(storage, 'setItem').mockImplementationOnce(() => {
+          throw new DOMException('Write refused', errorName);
+        });
+        expect(saver.saveNow()).toBeNull();
+        expect(onSaved).toHaveBeenCalledTimes(1);
+        expect(onSaveFailed).toHaveBeenCalledOnce();
+        expect(storage.getItem(STORAGE_KEY)).toBe(previous);
+        expect(fx.getFieldValue('SOUND')).toBe('cat');
+
+        // Retry captures what is on screen now, not a stale failed snapshot.
+        bpm = 126;
+        const latest = captureWorkspaceSongState(ws, bpm);
+        expect(saver.saveNow()).toEqual(latest);
+        expect(onSaved).toHaveBeenCalledTimes(2);
+        expect(onSaved).toHaveBeenLastCalledWith(latest);
+        expect(loadSongFromLocalStorage(storage)).toEqual(latest);
+      } finally {
+        saver.dispose();
+        ws.dispose();
+      }
+    },
+  );
+
   it('debounces WorkspaceAutosaver writes and ignores UI/drag events', async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

@@ -132,6 +132,13 @@
         </div>
       </header>
 
+      <div role="status" aria-live="polite">
+        <div id="autosave-warning" class="autosave-warning" hidden>
+          <span>Changes not saved on this device. Keep this tab open. For a backup, use Library → Save project.</span>
+          <button id="btn-retry-autosave" type="button" class="btn-toolbar">Retry save</button>
+        </div>
+      </div>
+
       <main class="workspace-host">
         <div class="blockly-stage">
           <div id="blockly-container"></div>

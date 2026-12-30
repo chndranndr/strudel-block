@@ -471,8 +471,22 @@ function bootstrap(): void {
     },
   );
 
+  const autosaveWarning = getRequiredElement<HTMLDivElement>('autosave-warning');
+  const retrySave = getRequiredElement<HTMLButtonElement>('btn-retry-autosave');
   const autosaver = new WorkspaceAutosaver(workspace, {
     getBpm: () => currentBpm,
+    onSaveFailed: () => {
+      if (autosaveWarning.hidden) autosaveWarning.hidden = false;
+    },
+    onSaved: () => {
+      if (!autosaveWarning.hidden) {
+        autosaveWarning.hidden = true;
+        showToast('Changes saved on this device.');
+      }
+    },
+  });
+  retrySave.addEventListener('click', () => {
+    if (!autosaver.saveNow()) showToast('Still not saved. Use Library → Save project for a backup.');
   });
 
   const applySongState = (

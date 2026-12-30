@@ -410,6 +410,7 @@ export interface WorkspaceAutosaverOptions {
   storage?: StorageLike;
   getBpm: () => number;
   onSaved?: (state: StoredSongState) => void;
+  onSaveFailed?: () => void;
 }
 
 /**
@@ -422,6 +423,7 @@ export class WorkspaceAutosaver {
   private readonly storage?: StorageLike;
   private readonly getBpm: () => number;
   private readonly onSaved?: (state: StoredSongState) => void;
+  private readonly onSaveFailed?: () => void;
   private readonly listener: (event: Blockly.Events.Abstract) => void;
   private timerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -431,6 +433,7 @@ export class WorkspaceAutosaver {
     this.storage = options.storage;
     this.getBpm = options.getBpm;
     this.onSaved = options.onSaved;
+    this.onSaveFailed = options.onSaveFailed;
 
     this.listener = (event) => {
       const draggable = this.workspace as unknown as DraggableWorkspaceLike;
@@ -450,10 +453,13 @@ export class WorkspaceAutosaver {
     }, this.debounceMs);
   }
 
-  saveNow(): StoredSongState {
+  saveNow(): StoredSongState | null {
     this.clearPendingTimer();
     const state = captureWorkspaceSongState(this.workspace, this.getBpm());
-    saveSongToLocalStorage(state, this.storage);
+    if (!saveSongToLocalStorage(state, this.storage)) {
+      this.onSaveFailed?.();
+      return null;
+    }
     this.onSaved?.(state);
     return state;
   }
