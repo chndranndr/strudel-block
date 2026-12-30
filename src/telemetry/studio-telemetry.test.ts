@@ -187,7 +187,6 @@ describe('StudioTelemetry (offline observability)', () => {
     expect(snapshot.health.status).toBe('ready');
     expect(snapshot.metrics.compileCount).toBe(0);
 
-    // Mutating returned snapshot copies must not corrupt internal state
     snapshot.metrics.compileCount = 999;
     expect(telemetry.getMetrics().compileCount).toBe(0);
   });

@@ -53,7 +53,6 @@ function terminateBrowser(child) {
   try {
     child.kill('SIGTERM');
   } catch {
-    // Ignore
   }
   if (process.platform === 'win32' && child.pid) {
     spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
@@ -381,7 +380,6 @@ export async function withStudioBrowser(session, fn) {
     try {
       ws?.close();
     } catch {
-      // Ignore close error
     }
     terminateBrowser(child);
   }

@@ -95,7 +95,6 @@ describe('Phase 2 PlayheadBus Sync Loop', () => {
     bus.drain();
     expect(setActiveStep).not.toHaveBeenCalled();
 
-    // Advance clock to 1.10 -> visualNow = 1.00 >= 1.0 -> fires step 3
     clock.currentTime = 1.10;
     expect(bus.getVisualNow()).toBeCloseTo(1.0, 6);
     bus.drain();
@@ -114,12 +113,10 @@ describe('Phase 2 PlayheadBus Sync Loop', () => {
     bus.enqueueTick({ blockId: 'b1', step: 1, targetTime: 0.6, endTime: 0.8 });
     bus.enqueueTick({ blockId: 'b1', step: 2, targetTime: 0.7, endTime: 0.9 });
 
-    // Only the latest due step (2) should be applied once
     bus.drain(0.75);
     expect(setActiveStep).toHaveBeenCalledTimes(1);
     expect(setActiveStep).toHaveBeenCalledWith(2);
 
-    // Another tick with the same step 2 must not trigger redundant DOM/SVG work
     bus.enqueueTick({ blockId: 'b1', step: 2, targetTime: 0.8, endTime: 1.0 });
     bus.drain(0.85);
     expect(setActiveStep).toHaveBeenCalledTimes(1);
@@ -187,7 +184,6 @@ describe('Phase 2 PlayheadBus Sync Loop', () => {
     bus.drain(1.28);
     expect(setActiveStep).toHaveBeenCalledTimes(1);
 
-    // Past endTime + grace: clears playhead cleanly
     bus.drain(1.35);
     expect(setActiveStep).toHaveBeenCalledTimes(2);
     expect(setActiveStep).toHaveBeenLastCalledWith(null);
@@ -205,13 +201,11 @@ describe('Phase 2 PlayheadBus Sync Loop', () => {
     bus.drain(1.05);
     expect(setActiveStep).toHaveBeenCalledWith(4);
 
-    // Hot-swap flush clears active step & pending ticks
     bus.enqueueTick({ blockId: 'b1', step: 5, targetTime: 1.2, endTime: 1.4 });
     bus.flush();
     expect(bus.getPendingTicks()).toHaveLength(0);
     expect(setActiveStep).toHaveBeenLastCalledWith(null);
 
-    // Re-activate step 1, then hide tab
     bus.enqueueTick({ blockId: 'b1', step: 1, targetTime: 2.0, endTime: 2.2 });
     bus.drain(2.05);
     expect(setActiveStep).toHaveBeenLastCalledWith(1);
@@ -220,7 +214,6 @@ describe('Phase 2 PlayheadBus Sync Loop', () => {
     expect(setActiveStep).toHaveBeenLastCalledWith(null);
     expect(bus.getPendingTicks()).toHaveLength(0);
 
-    // Ticks arriving while hidden must be dropped
     bus.enqueueTick({ blockId: 'b1', step: 2, targetTime: 2.2, endTime: 2.4 });
     expect(bus.getPendingTicks()).toHaveLength(0);
 
@@ -277,7 +270,6 @@ describe('Phase 2 PlayheadBus Sync Loop', () => {
       });
     }
 
-    // Step across 16 sixteenth-cycle slices so every step is drained individually
     for (let i = 0; i < 16; i++) {
       bus.drain(i / 16 + 0.001);
     }

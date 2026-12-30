@@ -104,7 +104,6 @@ describe('AST-to-Code Formatter (Peek at Code)', () => {
       every.setFieldValue('sparkly', 'EFFECT');
       const rev = w.newBlock(BLOCK_TYPES.REVERSE_MODIFIER);
 
-      // 4 nested 2x Faster blocks => clamped at 8x total
       const speeds = Array.from({ length: 4 }, () => {
         const s = w.newBlock(BLOCK_TYPES.SPEED_MODIFIER);
         s.setFieldValue('2', 'SPEED');
@@ -136,7 +135,6 @@ describe('AST-to-Code Formatter (Peek at Code)', () => {
     expect(code).toContain(
       's("bell").velocity(0.9).fast(2).fast(2).fast(2).rev().every(4, x => x.hpf(800)).delay(0.45).room(0.6).lpf(600).gain(0.4)',
     );
-    // Fourth fast(2) omitted because speed clamped cleanly at 8x
     expect(code).not.toContain('.fast(2).fast(2).fast(2).fast(2)');
   });
 

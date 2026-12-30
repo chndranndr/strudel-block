@@ -54,7 +54,6 @@ function main() {
   const root = process.cwd();
   const results = [];
 
-  // 1. Architecture negative & positive controls
   const cleanArchFiles = loadRepoFilesForArch(root);
   assert.equal(checkArchitecture(cleanArchFiles).length, 0, 'Live codebase architecture must pass');
 
@@ -77,7 +76,6 @@ function main() {
   );
   results.push('architecture: positive + 2 negative controls OK');
 
-  // 2. Taste & domain invariant negative & positive controls
   const liveInv = runAllInvariants(root);
   assert.equal(liveInv.tasteViolations.length, 0, 'Live taste invariants must pass');
   assert.equal(liveInv.domainViolations.length, 0, 'Live domain invariants must pass');
@@ -142,7 +140,6 @@ function main() {
   );
   results.push('invariants: positive + 4 negative controls OK');
 
-  // 3. Docs & manifest controls
   const validManifest = makeValidManifest();
   assert.equal(
     validateManifest(validManifest, root, { requireArtifactsExist: false }).length,

@@ -58,11 +58,9 @@ export function computeLoopDurationSeconds(
 }
 
 function createWavBuffer(
-  left: Float32Array,
-  right: Float32Array,
+  frameCount: number,
   sampleRate: number,
 ): ArrayBuffer {
-  const frameCount = Math.max(left.length, right.length);
   const safeRate =
     typeof sampleRate === 'number' && Number.isFinite(sampleRate) && sampleRate > 0
       ? Math.round(sampleRate)
@@ -75,7 +73,6 @@ function createWavBuffer(
   const buffer = new ArrayBuffer(44 + dataBytes);
   const view = new DataView(buffer);
 
-  // RIFF header
   writeAscii(view, 0, 'RIFF');
   view.setUint32(4, 36 + dataBytes, true);
   writeAscii(view, 8, 'WAVE');
@@ -90,28 +87,32 @@ function createWavBuffer(
   view.setUint16(32, blockAlign, true);
   view.setUint16(34, bytesPerSample * 8, true);
 
-  // data chunk
   writeAscii(view, 36, 'data');
   view.setUint32(40, dataBytes, true);
 
-  let offset = 44;
-  for (let i = 0; i < frameCount; i++) {
-    const lSample = clampSample(left[i] ?? 0);
-    const rSample = clampSample(right[i] ?? 0);
-    view.setInt16(offset, floatToInt16(lSample), true);
-    view.setInt16(offset + 2, floatToInt16(rSample), true);
+  return buffer;
+}
+
+function writeStereo(
+  view: DataView, offset: number, left: Float32Array, right: Float32Array, frames: number,
+): number {
+  for (let i = 0; i < frames; i++) {
+    view.setInt16(offset, floatToInt16(clampSample(left[i] ?? 0)), true);
+    view.setInt16(offset + 2, floatToInt16(clampSample(right[i] ?? 0)), true);
     offset += 4;
   }
-
-  return buffer;
+  return offset;
 }
 
 export function encodePcm16Wav(
   left: Float32Array,
   right: Float32Array,
   sampleRate: number,
-): Uint8Array {
-  return new Uint8Array(createWavBuffer(left, right, sampleRate));
+): Uint8Array<ArrayBuffer> {
+  const frames = Math.max(left.length, right.length);
+  const buffer = createWavBuffer(frames, sampleRate);
+  writeStereo(new DataView(buffer), 44, left, right, frames);
+  return new Uint8Array(buffer);
 }
 
 export function encodeWavBlob(
@@ -119,7 +120,7 @@ export function encodeWavBlob(
   right: Float32Array,
   sampleRate: number,
 ): Blob {
-  return new Blob([createWavBuffer(left, right, sampleRate)], { type: 'audio/wav' });
+  return new Blob([encodePcm16Wav(left, right, sampleRate)], { type: 'audio/wav' });
 }
 
 function writeAscii(view: DataView, offset: number, text: string): void {
@@ -137,16 +138,6 @@ function clampSample(sample: number): number {
 
 function floatToInt16(sample: number): number {
   return sample < 0 ? Math.round(sample * 32768) : Math.round(sample * 32767);
-}
-
-function mergeFloat32Chunks(chunks: Float32Array[], totalFrames: number): Float32Array {
-  const merged = new Float32Array(totalFrames);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return merged;
 }
 
 interface ActiveCaptureSession {
@@ -252,18 +243,22 @@ export class AudioClipRecorder {
     try {
       session.captureNode.disconnect();
     } catch {
-      // Ignore disconnect cleanup error
     }
     try {
       session.silentGain.disconnect();
     } catch {
-      // Ignore disconnect cleanup error
     }
 
-    const left = mergeFloat32Chunks(session.leftChunks, session.frameCount);
-    const right = mergeFloat32Chunks(session.rightChunks, session.frameCount);
     const sampleRate = session.ctx.sampleRate || 44100;
-    const blob = encodeWavBlob(left, right, sampleRate);
+    const wav = createWavBuffer(session.frameCount, sampleRate);
+    const view = new DataView(wav);
+    let offset = 44;
+    // Both capture backends deliver equal-length stereo pairs per audio block.
+    for (let i = 0; i < session.leftChunks.length; i++) {
+      const left = session.leftChunks[i]!;
+      offset = writeStereo(view, offset, left, session.rightChunks[i]!, left.length);
+    }
+    const blob = new Blob([wav], { type: 'audio/wav' });
     const durationSeconds = session.frameCount / sampleRate;
 
     return {

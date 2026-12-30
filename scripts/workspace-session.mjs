@@ -127,7 +127,6 @@ function terminatePid(pid) {
   try {
     process.kill(pid);
   } catch {
-    // Ignore
   }
   if (process.platform === 'win32' && isPidAlive(pid)) {
     spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
@@ -146,7 +145,6 @@ async function waitForHttpReady(url, timeoutMs = 15000) {
         return true;
       }
     } catch {
-      // Retry until ready
     }
     await new Promise((r) => setTimeout(r, 150));
   }

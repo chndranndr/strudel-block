@@ -88,7 +88,6 @@ describe('AST-to-Pattern Compiler (All 12 Core Blocks)', () => {
     // Both drum_grid and melody_piano inject 8 stepTicks
     expect(playheadHaps).toHaveLength(16);
 
-    // Empty drum_grid + all-rest melody_piano compile cleanly to silence
     const emptyWs = new Blockly.Workspace();
     createRootWith(emptyWs, (w) => {
       const emptyDrums = w.newBlock(BLOCK_TYPES.DRUM_GRID);
@@ -183,7 +182,6 @@ describe('AST-to-Pattern Compiler (All 12 Core Blocks)', () => {
       room: 0.6,
     });
 
-    // Also verify every_modifier + sparkly + loud + 2x slower
     const everyWs = new Blockly.Workspace();
     createRootWith(everyWs, (w) => {
       const everyBlock = w.newBlock(BLOCK_TYPES.EVERY_MODIFIER);
@@ -289,11 +287,9 @@ describe('AST-to-Pattern Compiler (All 12 Core Blocks)', () => {
 
     const fxBlock = ws.getBlocksByType(BLOCK_TYPES.SOUND_FX)[0]!;
 
-    // UI event must be ignored
     const uiEvent = new Blockly.Events.ViewportChange(0, 0, 1, ws.id);
     expect(shouldRecompileForEvent(uiEvent, { isDragging: () => false })).toBe(false);
 
-    // Dragging workspace must suppress compilation
     const changeEvent = new Blockly.Events.BlockChange(
       fxBlock,
       'field',
@@ -316,7 +312,6 @@ describe('AST-to-Pattern Compiler (All 12 Core Blocks)', () => {
     expect(onPattern).toHaveBeenCalledTimes(1);
     expect(compiler.getLastValidPattern().queryArc(0, 1)[0]?.value.s).toBe('dog');
 
-    // Transient error preserves last valid Pattern ('dog')
     shouldThrow = true;
     fxBlock.setFieldValue('cat', 'SOUND');
     vi.advanceTimersByTime(0);
@@ -413,7 +408,6 @@ describe('AST-to-Pattern Compiler (All 12 Core Blocks)', () => {
     });
     expect(compileWorkspaceToPattern(allHoldWs).queryArc(0, 1)).toEqual([]);
 
-    // 16-step melody with holds emits exact subdivision timing + 16 stepTicks
     const sixteenWs = new Blockly.Workspace();
     createRootWith(sixteenWs, (w) => {
       const m = w.newBlock(BLOCK_TYPES.MELODY_PIANO);

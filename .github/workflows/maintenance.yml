@@ -30,7 +30,7 @@ jobs:
 
       - name: Generate read-only gc drift report
         run: |
-          npm run gc > gc-report.json
+          npm run gc --silent > gc-report.json
           node -e '
             const fs = require("fs");
             const report = JSON.parse(fs.readFileSync("gc-report.json", "utf8"));

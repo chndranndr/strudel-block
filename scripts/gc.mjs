@@ -66,7 +66,6 @@ function scanEntropyControl(rootDir) {
   };
   walkSrc(path.join(rootDir, 'src'));
 
-  // 1. Legacy Phase 0 compatibility symbols
   const legacySymbols = ['registerPhase0Blocks', 'createPhase0TestPattern', 'PHASE0_DEMO_BLOCK_ID'];
   for (const sym of legacySymbols) {
     const prodHits = [];
@@ -91,7 +90,6 @@ function scanEntropyControl(rootDir) {
     });
   }
 
-  // 2. Architecture debt edge: src/audio/samples.ts -> ../compiler/ast-to-pattern.ts
   const samplesFile = srcFiles.find((f) => f.rel === 'src/audio/samples.ts');
   if (samplesFile && samplesFile.content.includes('../compiler/ast-to-pattern.ts')) {
     findings.push({
@@ -104,7 +102,6 @@ function scanEntropyControl(rootDir) {
     });
   }
 
-  // 3. Compiler helper duplication check (ast-to-pattern.ts vs ast-to-code.ts)
   const patternTs = srcFiles.find((f) => f.rel === 'src/compiler/ast-to-pattern.ts')?.content ?? '';
   const codeTs = srcFiles.find((f) => f.rel === 'src/compiler/ast-to-code.ts')?.content ?? '';
   const duplicatedHelpers = ['isBlockActive', 'clampSpeedMultiplier'].filter(
@@ -121,7 +118,6 @@ function scanEntropyControl(rootDir) {
     });
   }
 
-  // 4. Documentation module inventory coverage
   const archDocPath = path.join(rootDir, 'docs', 'architecture.md');
   if (fs.existsSync(archDocPath)) {
     const archDoc = fs.readFileSync(archDocPath, 'utf8');
@@ -140,7 +136,6 @@ function scanEntropyControl(rootDir) {
     }
   }
 
-  // 5. CSS 16-step compact pad width exception check
   const dropdownCss = srcFiles.find((f) => f.rel === 'src/styles/dropdown-editors.css')?.content ?? '';
   if (dropdownCss.includes('.is-sixteenth')) {
     findings.push({
