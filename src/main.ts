@@ -33,6 +33,7 @@ import {
 import { evaluateMissions } from './workspace/missions.ts';
 import { SONG_PRESETS, getPresetById } from './workspace/presets.ts';
 import {
+  type StoredSongState,
   WorkspaceAutosaver,
   buildShareUrl,
   captureWorkspaceSongState,
@@ -405,7 +406,7 @@ function bootstrap(): void {
   };
 
   const resizeWorkspace = () => Blockly.svgResize(workspace);
-  window.addEventListener('resize', resizeWorkspace);
+  new ResizeObserver(resizeWorkspace).observe(blocklyContainer);
 
   setAuditionHandler((hapValue) => {
     telemetry.incrementMetric('auditionCount');
@@ -472,12 +473,21 @@ function bootstrap(): void {
 
   const autosaveWarning = getRequiredElement<HTMLDivElement>('autosave-warning');
   const retrySave = getRequiredElement<HTMLButtonElement>('btn-retry-autosave');
+  let activeShare: { hash: string; snapshot: string } | null = null;
+  const rememberShare = (hash: string, state: StoredSongState) => {
+    activeShare = { hash, snapshot: JSON.stringify(state) };
+  };
   const autosaver = new WorkspaceAutosaver(workspace, {
     getBpm: () => currentBpm,
     onSaveFailed: () => {
       if (autosaveWarning.hidden) autosaveWarning.hidden = false;
     },
-    onSaved: () => {
+    onSaved: (state) => {
+      // A copied link stays immutable; a divergent, durably saved edit should reload from storage.
+      if (activeShare?.hash === window.location.hash && JSON.stringify(state) !== activeShare.snapshot) {
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        activeShare = null;
+      }
       if (!autosaveWarning.hidden) {
         autosaveWarning.hidden = true;
         showToast('Changes saved on this device.');
@@ -491,7 +501,7 @@ function bootstrap(): void {
   const applySongState = (
     workspaceState: Record<string, unknown>,
     bpm: number,
-    options: { presetId?: string | null; saveToStorage?: boolean } = {},
+    options: { presetId?: string | null; saveToStorage?: boolean; shareHash?: string } = {},
   ) => {
     telemetry.traceSync(
       'song.apply_state',
@@ -529,6 +539,10 @@ function bootstrap(): void {
             connectedRootCount: counts.connectedRootCount,
           });
 
+          if (options.shareHash) {
+            // Blockly normalizes imported blocks on load; compare against the editor's canonical form.
+            rememberShare(options.shareHash, captureWorkspaceSongState(workspace, currentBpm));
+          }
           if (options.saveToStorage !== false) {
             autosaver.saveNow();
           }
@@ -557,7 +571,7 @@ function bootstrap(): void {
   const rawInitialHash = window.location.hash;
   const hashSong = decodeSongFromHash(rawInitialHash);
   if (hashSong) {
-    applySongState(hashSong.workspace, hashSong.bpm, { saveToStorage: true });
+    applySongState(hashSong.workspace, hashSong.bpm, { shareHash: rawInitialHash });
     showToast('Loaded shared song!');
   } else {
     if (rawInitialHash.startsWith('#s=')) {
@@ -594,6 +608,7 @@ function bootstrap(): void {
 
   window.addEventListener('hashchange', () => {
     const hash = window.location.hash;
+    activeShare = null;
     if (!hash.startsWith('#s=')) {
       return;
     }
@@ -603,7 +618,7 @@ function bootstrap(): void {
       return;
     }
     leavePortableProject();
-    applySongState(decoded.workspace, decoded.bpm, { saveToStorage: true });
+    applySongState(decoded.workspace, decoded.bpm, { shareHash: hash });
     showToast('Loaded shared song!');
   });
 
@@ -763,7 +778,8 @@ function bootstrap(): void {
         const songState = captureWorkspaceSongState(workspace, currentBpm);
         const encodedHash = encodeSongToHash(songState);
         const shareUrl = buildShareUrl(songState, window.location.href);
-        window.history.replaceState(null, '', encodedHash);
+        window.history.replaceState(window.history.state, '', encodedHash);
+        rememberShare(encodedHash, songState);
         void copyTextToClipboard(shareUrl).then((copied) => {
           showToast(copied ? 'Share link copied!' : 'Share link ready in address bar!');
         });
