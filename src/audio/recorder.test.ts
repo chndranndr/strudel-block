@@ -61,6 +61,10 @@ describe('Offline WAV Audio Recorder', () => {
     const blob = encodeWavBlob(new Float32Array(0), new Float32Array(0), 48000);
     expect(blob.type).toBe('audio/wav');
     expect(blob.size).toBe(44);
+    const padded = encodePcm16Wav(new Float32Array(0), new Float32Array([0.5]), 48000);
+    const paddedView = new DataView(padded.buffer, padded.byteOffset, padded.byteLength);
+    expect(paddedView.getInt16(44, true)).toBe(0);
+    expect(paddedView.getInt16(46, true)).toBe(16384);
   });
 
   it('taps MasterSafetyBus without disrupting destination routing and auto-stops cleanly', async () => {
@@ -88,12 +92,12 @@ describe('Offline WAV Audio Recorder', () => {
     }> = [];
 
     let capturedProcess:
-      | ((event: { inputBuffer: { getChannelData(ch: number): Float32Array } }) => void)
+      | ((event: { inputBuffer: { numberOfChannels?: number; getChannelData(ch: number): Float32Array } }) => void)
       | null = null;
     const processorNode = {
       ...makeMockNode(),
       onaudioprocess: null as
-        | ((event: { inputBuffer: { getChannelData(ch: number): Float32Array } }) => void)
+        | ((event: { inputBuffer: { numberOfChannels?: number; getChannelData(ch: number): Float32Array } }) => void)
         | null,
     };
 
@@ -139,6 +143,15 @@ describe('Offline WAV Audio Recorder', () => {
       },
     });
 
+    const secondLeft = new Float32Array([1.5, -1.5, Number.NaN]);
+    const secondRight = new Float32Array([-0.75, -0.5, 0.125]);
+    capturedProcess!({
+      inputBuffer: {
+        numberOfChannels: 2,
+        getChannelData: (ch: number) => ch === 0 ? secondLeft : secondRight,
+      },
+    });
+
     // Advancing 4000ms (2 loops at 120 BPM) triggers auto-stop cleanly
     await vi.advanceTimersByTimeAsync(4000);
     expect(onAutoComplete).toHaveBeenCalledTimes(1);
@@ -146,7 +159,13 @@ describe('Offline WAV Audio Recorder', () => {
 
     const clip = onAutoComplete.mock.calls[0]![0];
     expect(clip.blob.type).toBe('audio/wav');
-    expect(clip.frameCount).toBe(2);
+    expect(clip.frameCount).toBe(5);
+    const bytes = new Uint8Array(await clip.blob.arrayBuffer());
+    expect(bytes).toEqual(encodePcm16Wav(
+      new Float32Array([0.25, -0.25, ...secondLeft]),
+      new Float32Array([0.25, -0.25, ...secondRight]),
+      48000,
+    ));
     expect(clip.sampleRate).toBe(48000);
     expect(clip.filename).toBe('strudel-song-120bpm.wav');
     expect(safetyBus.masterGain.disconnect).toHaveBeenCalledWith(processorNode);
